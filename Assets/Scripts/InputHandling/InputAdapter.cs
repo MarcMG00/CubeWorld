@@ -12,6 +12,7 @@ namespace CubeWorld.InputHandling
         Cancel,     // Escape
         Jump,       // Barra espaciadora
         ResetCamera, // R
+        EdgeGuard,  // C (no caerse de los bordes)
     }
 
     /// <summary>
@@ -65,6 +66,7 @@ namespace CubeWorld.InputHandling
                 case GameKey.Cancel: return k.escapeKey.wasPressedThisFrame;
                 case GameKey.Jump: return k.spaceKey.wasPressedThisFrame;
                 case GameKey.ResetCamera: return k.rKey.wasPressedThisFrame;
+                case GameKey.EdgeGuard: return k.cKey.wasPressedThisFrame;
                 default: return false;
             }
         }
@@ -102,6 +104,7 @@ namespace CubeWorld.InputHandling
                 case GameKey.Cancel: return Input.GetKeyDown(KeyCode.Escape);
                 case GameKey.Jump: return Input.GetKeyDown(KeyCode.Space);
                 case GameKey.ResetCamera: return Input.GetKeyDown(KeyCode.R);
+                case GameKey.EdgeGuard: return Input.GetKeyDown(KeyCode.C);
                 default: return false;
             }
         }

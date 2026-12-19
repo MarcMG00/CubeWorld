@@ -13,6 +13,7 @@ namespace CubeWorld.Characters
     ///  - no atraviesa cubos;
     ///  - sube SOLO escalones de 1 cubo automáticamente;
     ///  - salta con la barra espaciadora;
+    ///  - modo "borde" (tecla C, como agacharse en Minecraft): no te deja caer de los cubos;
     ///  - cae desde cualquier altura sin hacerse daño;
     ///  - no sale de la plataforma (sus bordes son como paredes).
     /// La posición del objeto (transform.position) son los PIES del personaje.
@@ -29,6 +30,22 @@ namespace CubeWorld.Characters
         private int _lastGroundedY;
 
         public bool Grounded { get; private set; }
+
+        /// <summary>
+        /// Modo borde (tecla C): mientras está activo, el personaje no puede dar un paso que
+        /// le deje sin suelo debajo, así que se para en el borde del último cubo.
+        /// Se desactiva pulsando C otra vez o saltando. Subir escalones no lo desactiva.
+        /// </summary>
+        public bool EdgeGuard { get; private set; }
+
+        public event Action<bool> EdgeGuardChanged;
+
+        public void SetEdgeGuard(bool active)
+        {
+            if (EdgeGuard == active) return;
+            EdgeGuard = active;
+            EdgeGuardChanged?.Invoke(active);
+        }
         /// <summary>Velocidad horizontal (para animar las piernas).</summary>
         public Vector3 Velocity { get; private set; }
 
@@ -92,6 +109,8 @@ namespace CubeWorld.Characters
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
 
             // 1. Dirección según el teclado, relativa a hacia dónde mira la cámara.
+            if (InputAdapter.GetKeyDown(GameKey.EdgeGuard)) SetEdgeGuard(!EdgeGuard);
+
             Vector2 input = InputAdapter.Move();
             float yaw = _ctx.CameraRig != null ? _ctx.CameraRig.Yaw : 0f;
             Quaternion yawRot = Quaternion.Euler(0f, yaw, 0f);
@@ -104,7 +123,10 @@ namespace CubeWorld.Characters
 
             // 3. Salto (solo si está en el suelo) y gravedad.
             if (Grounded && InputAdapter.GetKeyDown(GameKey.Jump))
+            {
                 _verticalVelocity = _ctx.Config.jumpSpeed;
+                SetEdgeGuard(false); // saltar desactiva el modo borde
+            }
             _verticalVelocity = Mathf.Max(_verticalVelocity - _ctx.Config.gravity * dt, -_ctx.Config.maxFallSpeed);
             MoveVertical(ref pos, _verticalVelocity * dt);
 
@@ -137,6 +159,8 @@ namespace CubeWorld.Characters
             Vector3 target = pos + delta;
             if (!Collides(target))
             {
+                // Modo borde: si este paso nos deja sin nada debajo, no se da.
+                if (EdgeGuard && Grounded && !HasGroundBelow(target)) return;
                 pos = target;
                 return;
             }
@@ -171,6 +195,12 @@ namespace CubeWorld.Characters
             }
             Grounded = Collides(pos + Vector3.down * 0.03f);
         }
+
+        /// <summary>
+        /// ¿Hay algo sólido justo debajo de los pies? Basta con que una parte de la planta
+        /// del personaje pise un cubo (o la plataforma): por eso puede asomarse al borde.
+        /// </summary>
+        private bool HasGroundBelow(Vector3 feet) => Collides(feet + Vector3.down * 0.05f);
 
         /// <summary>¿Choca la caja del personaje (con los pies en 'feet') con algo sólido?</summary>
         private bool Collides(Vector3 feet)

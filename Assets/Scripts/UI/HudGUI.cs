@@ -177,6 +177,7 @@ namespace CubeWorld.UI
             DrawMinimap(w);
             DrawHandAndInventoryButton(w, h);
             DrawPrompt(w, h);
+            DrawEdgeGuardIndicator(w, h);
             DrawInfo(h);
             DrawToasts(w);
             DrawInventoryWindow(w, h);
@@ -367,6 +368,15 @@ namespace CubeWorld.UI
             return new Rect(x, h - size - 16f, size, size).Contains(guiPos);
         }
 
+        // Aviso de "modo borde" activo (tecla C), encima de la mano y el inventario
+        private void DrawEdgeGuardIndicator(float w, float h)
+        {
+            if (!_ctx.Player.EdgeGuard) return;
+            var r = new Rect((w - 302f) / 2f, h - 72 - 16 - 46 - 44, 302f, 36);
+            Panel(r, new Color(0.15f, 0.45f, 0.25f, 0.8f), 8f);
+            GUI.Label(r, "Modo borde activo  (C para quitar)", _labelCenter);
+        }
+
         private void DrawPrompt(float w, float h)
         {
             if (BlocksWorldInput) return;
@@ -397,6 +407,7 @@ namespace CubeWorld.UI
                 "<b>Controles</b>\n" +
                 "WASD / flechas: moverse\n" +
                 "Espacio: saltar\n" +
+                "C: modo borde (no caerse de los cubos)\n" +
                 "Clic en el cubo suelto o E: cogerlo\n" +
                 "Clic con cubo en mano: pegarlo\n" +
                 "Clic sin cubo: destruir un cubo\n" +
@@ -406,7 +417,7 @@ namespace CubeWorld.UI
                 "(o clic izquierdo fuera de tu radio)\n" +
                 "R: reiniciar la cámara\n" +
                 "Rueda: zoom · Esc: cerrar / cancelar";
-            var popup = new Rect(16, button.y - 10 - 284, 390, 284);
+            var popup = new Rect(16, button.y - 10 - 304, 390, 304);
             Panel(popup, DarkPanelColor);
             Register(popup);
             GUI.Label(new Rect(popup.x + 14, popup.y + 10, popup.width - 24, popup.height - 16), text, _labelSmall);

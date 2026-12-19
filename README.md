@@ -26,6 +26,7 @@ para que Unity no te pregunte cada vez.
 |---|---|
 | Moverse | WASD o flechas (más rápido que antes) |
 | Saltar | Barra espaciadora |
+| Modo borde (no caerse de los cubos) | **C** para activar/desactivar. También se desactiva al saltar |
 | Coger el cubo que tira la fuente | Clic sobre él, o **E** estando cerca |
 | Poner el cubo de la mano | Clic sobre la cara de un cubo o sobre la plataforma. Vista previa **verde** = se puede; **roja** = no (fuera de rango, pegado a la fuente...) |
 | Destruir un cubo | Con la mano vacía, clic sobre un cubo de tu radio → **Destruir cubo** |
@@ -168,6 +169,7 @@ CubeWorld/
 | Qué se guarda y dónde | `Persistence/SaveSystem.cs` |
 | Cambiar teclas | `InputHandling/InputAdapter.cs` |
 | El salto | `Characters/PlayerController.cs` (busca `Jump`) y `GameConfig.jumpSpeed` |
+| El modo borde (tecla C) | `Characters/PlayerController.cs` → `EdgeGuard` y `HasGroundBelow`; agacharse: `CharacterVisual.cs`; aviso: `HudGUI.DrawEdgeGuardIndicator` |
 | Minimapa (qué dibuja) | `UI/Minimap.cs`; tamaño y alcance: `GameConfig.minimapSize` / `minimapRadius`; dónde va en pantalla: `HudGUI.DrawMinimap` |
 | Botón i, inventario | `UI/HudGUI.cs` (`DrawMinimap`, `DrawInfo`, `DrawInventoryWindow`) |
 
@@ -208,6 +210,11 @@ Esta separación **datos ↔ dibujo ↔ reglas ↔ eventos** es lo que hace el p
   saca uno nuevo; si es del inventario, vuelve al inventario.
 - **Salto**: salta algo más de 1 cubo. El radio de 5 cubos se mide desde el último suelo pisado,
   así que saltar no sirve para llegar más alto: para eso siguen haciendo falta escalones.
+- **Modo borde (C)**: como agacharse en Minecraft. Mientras está activo, no se da ningún paso que deje
+  al personaje sin nada debajo: se para en el borde del último cubo (puede asomarse un poco, porque basta
+  con que parte de los pies pise el cubo). Subir escalones no lo desactiva; saltar o pulsar C otra vez sí.
+  El muñeco se agacha un poco y aparece un aviso verde en pantalla. Ojo: con el modo activo tampoco
+  puedes bajar un escalón de 1 cubo andando (igual que en Minecraft).
 - **Inventario**: la tecla Q solo abre la ventana; los objetos se cogen con clic (preparado para tener
   muchos tipos de objetos).
 - **WASD relativo a la cámara**: si giras la cámara, "W" sigue siendo "hacia arriba en pantalla".

@@ -15,7 +15,7 @@ namespace CubeWorld.Characters
         private PlayerController _controller;
         private Transform _model, _legL, _legR, _armL, _armR, _heldAnchor;
         private GameObject _heldCube;
-        private float _walkPhase, _stepOffset, _speedBlend;
+        private float _walkPhase, _stepOffset, _speedBlend, _crouch;
 
         public void Init(GameContext ctx)
         {
@@ -100,7 +100,9 @@ namespace CubeWorld.Characters
             _stepOffset = Mathf.MoveTowards(_stepOffset, 0f, dt * 8f);
             float bob = Mathf.Abs(Mathf.Sin(_walkPhase)) * 0.07f * _speedBlend;
             float waddle = Mathf.Sin(_walkPhase) * 6f * _speedBlend;
-            _model.localPosition = new Vector3(0f, _stepOffset + bob, 0f);
+            _crouch = Mathf.MoveTowards(_crouch, _controller.EdgeGuard ? 1f : 0f, dt * 6f);
+            _model.localPosition = new Vector3(0f, _stepOffset + bob - _crouch * 0.12f, 0f);
+            _model.localScale = new Vector3(1f, 1f - _crouch * 0.06f, 1f);
             _model.localRotation = Quaternion.Euler(0f, 0f, waddle);
         }
     }
