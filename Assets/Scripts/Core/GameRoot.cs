@@ -45,6 +45,7 @@ namespace CubeWorld.Core
             ctx.Wallet = new Wallet();
             ctx.Hand = new PlayerHand();
             ctx.SaveSystem = new SaveSystem();
+            ctx.Settings = new SettingsStore(cfg.playerSpeed, cfg.playerSpeedMin, cfg.playerSpeedMax);
 
             // 5. Estructuras fijas: fuente (centro del lado izquierdo) y tótem
             int size = cfg.PlatformSizeInCubes;

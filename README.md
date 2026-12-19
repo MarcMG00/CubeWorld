@@ -24,7 +24,7 @@ para que Unity no te pregunte cada vez.
 
 | Acción | Tecla / ratón |
 |---|---|
-| Moverse | WASD o flechas (más rápido que antes) |
+| Moverse | WASD o flechas (velocidad ajustable en el engranaje) |
 | Saltar | Barra espaciadora |
 | Modo borde (no caerse de los cubos) | **C** para activar/desactivar. También se desactiva al saltar |
 | Coger el cubo que tira la fuente | Clic sobre él, o **E** estando cerca |
@@ -37,7 +37,8 @@ para que Unity no te pregunte cada vez.
 | Girar la cámara | **Clic derecho** mantenido + mover el ratón (siempre), o clic izquierdo **fuera de tu radio de 5 cubos** / en el vacío. Funciona mientras andas. Puede bajar casi al suelo para ver la parte de abajo de los cubos |
 | Volver a la cámara normal | Tecla **R** |
 | Zoom | Rueda del ratón |
-| Ver los controles | Botón **i** (abajo a la izquierda) |
+| Ajustes (velocidad del personaje) | Botón del **engranaje** (abajo a la izquierda) |
+| Ver los controles | Botón **i** (abajo a la izquierda, junto al engranaje) |
 | Cerrar ventanas / cancelar | Esc |
 
 
@@ -129,7 +130,8 @@ CubeWorld/
         │
         ├── Persistence/         ← guardar / cargar
         │   ├── SaveData.cs        Qué se guarda (formato JSON)
-        │   └── SaveSystem.cs      Escribe y lee el archivo
+        │   ├── SaveSystem.cs      Escribe y lee el archivo de partida (solo desde el tótem)
+        │   └── SettingsStore.cs   Ajustes del jugador (settings.json, se guardan solos)
         │
         ├── CameraSystem/
         │   └── CameraRig.cs       Cámara estilo Unrailed, modo girar, reinicio, zoom
@@ -167,6 +169,7 @@ CubeWorld/
 | El aspecto del personaje | `Characters/CharacterVisual.cs` |
 | La cámara (seguir, girar, zoom) | `CameraSystem/CameraRig.cs`; quién decide si un clic gira: `PlayerInteraction.Update` |
 | Qué se guarda y dónde | `Persistence/SaveSystem.cs` |
+| Menú de Ajustes | Datos: `Persistence/SettingsStore.cs`; ventana: `HudGUI.DrawSettings`; límites de velocidad: `GameConfig.playerSpeedMin/Max` |
 | Cambiar teclas | `InputHandling/InputAdapter.cs` |
 | El salto | `Characters/PlayerController.cs` (busca `Jump`) y `GameConfig.jumpSpeed` |
 | El modo borde (tecla C) | `Characters/PlayerController.cs` → `EdgeGuard` y `HasGroundBelow`; agacharse: `CharacterVisual.cs`; aviso: `HudGUI.DrawEdgeGuardIndicator` |
@@ -210,6 +213,10 @@ Esta separación **datos ↔ dibujo ↔ reglas ↔ eventos** es lo que hace el p
   saca uno nuevo; si es del inventario, vuelve al inventario.
 - **Salto**: salta algo más de 1 cubo. El radio de 5 cubos se mide desde el último suelo pisado,
   así que saltar no sirve para llegar más alto: para eso siguen haciendo falta escalones.
+- **Ajustes**: se guardan solos en `settings.json` (misma carpeta que la partida), separados de la partida:
+  no hace falta el tótem. La velocidad se elige con una barra deslizante de 4 niveles (1 a 4), que corresponden a las
+  velocidades 4 a 7. Para añadir un ajuste nuevo: un campo en
+  `UserSettings`, una propiedad en `SettingsStore` y su control en `HudGUI.DrawSettings`.
 - **Modo borde (C)**: como agacharse en Minecraft. Mientras está activo, no se da ningún paso que deje
   al personaje sin nada debajo: se para en el borde del último cubo (puede asomarse un poco, porque basta
   con que parte de los pies pise el cubo). Subir escalones no lo desactiva; saltar o pulsar C otra vez sí.
@@ -240,6 +247,7 @@ colores, radio, monedas, velocidad, cámara... Pulsa Play y se aplican.
 
 Otros comandos del menú **CubeWorld**:
 - **Borrar partida guardada** → para empezar de cero.
+- **Borrar ajustes** → vuelve a los ajustes por defecto.
 - **Abrir carpeta de guardado** → ver el archivo `cubeworld_save.json`
   (en Windows: `C:\Users\User\AppData\LocalLow\DefaultCompany\CubeWorld\`).
 

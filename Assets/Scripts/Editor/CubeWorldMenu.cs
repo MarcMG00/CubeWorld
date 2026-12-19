@@ -30,6 +30,14 @@ namespace CubeWorld.EditorTools
             }
         }
 
+        [MenuItem("CubeWorld/Borrar ajustes")]
+        private static void DeleteSettings()
+        {
+            string path = SettingsStore.DefaultFilePath;
+            if (File.Exists(path)) File.Delete(path);
+            Debug.Log("[CubeWorld] Ajustes borrados (se usarán los valores por defecto).");
+        }
+
         [MenuItem("CubeWorld/Abrir carpeta de guardado")]
         private static void OpenSaveFolder()
         {

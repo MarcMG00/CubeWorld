@@ -37,5 +37,6 @@ namespace CubeWorld.Core
         public Minimap Minimap;
 
         public SaveSystem SaveSystem;
+        public SettingsStore Settings;
     }
 }

@@ -45,7 +45,11 @@ namespace CubeWorld.Core
         public int coinsPerDestroyedCube = 1;
 
         [Header("Personaje")]
+        [Tooltip("Velocidad por defecto (la primera vez). Luego manda la elegida en Ajustes.")]
         public float playerSpeed = 7f;
+        [Tooltip("Velocidad mínima y máxima elegibles en el menú de Ajustes (un nivel por cada número entero).")]
+        public float playerSpeedMin = 4f;
+        public float playerSpeedMax = 7f;
         [Tooltip("Velocidad inicial del salto (8.5 ≈ salta poco más de 1 cubo).")]
         public float jumpSpeed = 8.5f;
         public float gravity = 30f;

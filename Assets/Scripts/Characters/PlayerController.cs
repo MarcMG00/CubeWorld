@@ -115,7 +115,7 @@ namespace CubeWorld.Characters
             float yaw = _ctx.CameraRig != null ? _ctx.CameraRig.Yaw : 0f;
             Quaternion yawRot = Quaternion.Euler(0f, yaw, 0f);
             Vector3 dir = yawRot * new Vector3(input.x, 0f, input.y);
-            Velocity = dir * _ctx.Config.playerSpeed;
+            Velocity = dir * _ctx.Settings.PlayerSpeed; // la velocidad viene del menú de Ajustes
 
             // 2. Movimiento horizontal (en pasitos pequeños para no atravesar nada).
             Vector3 pos = transform.position;

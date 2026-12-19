@@ -25,7 +25,7 @@ namespace CubeWorld.UI
     /// Interfaz en pantalla, dibujada con IMGUI (OnGUI):
     ///  - arriba a la izquierda: monedas (icono + número);
     ///  - arriba a la derecha: minimapa (Minimap.cs);
-    ///  - abajo a la izquierda: botón "i" que abre los controles;
+    ///  - abajo a la izquierda: botón de ajustes (engranaje) y botón "i" con los controles;
     ///  - abajo en el centro: lo que llevas en la mano + icono del inventario (o tecla Q);
     ///  - ventana de inventario: clic en un objeto para cogerlo;
     ///  - mensajes y menú contextual ("Destruir cubo").
@@ -60,6 +60,7 @@ namespace CubeWorld.UI
 
         // Ventanas y desplegables
         private bool _helpOpen;
+        private bool _settingsOpen;
         private bool _inventoryOpen;
         private int _inventoryOpenedFrame;
         private Rect _inventoryRect;
@@ -71,7 +72,7 @@ namespace CubeWorld.UI
         private Rect _menuRect;
         private int _menuOpenedFrame;
 
-        private GUIStyle _label, _labelSmall, _labelCenter, _button, _buttonActive, _title, _iconLetter;
+        private GUIStyle _label, _labelSmall, _labelCenter, _labelCenterHighlight, _button, _buttonActive, _title, _iconLetter;
 
         public bool ContextMenuOpen => _menuOpen;
         public bool InventoryOpen => _inventoryOpen;
@@ -122,6 +123,7 @@ namespace CubeWorld.UI
             if (_inventoryOpen) { _inventoryOpen = false; return; }
             CloseContextMenu(true);
             _helpOpen = false;
+            _settingsOpen = false;
             _inventoryOpen = true;
             _inventoryOpenedFrame = Time.frameCount;
         }
@@ -154,6 +156,7 @@ namespace CubeWorld.UI
                 // Esc cierra lo que esté abierto, de lo más "encima" a lo de debajo.
                 if (_menuOpen) CloseContextMenu(true);
                 else if (_inventoryOpen) _inventoryOpen = false;
+                else if (_settingsOpen) _settingsOpen = false;
                 else if (_helpOpen) _helpOpen = false;
             }
             _toasts.RemoveAll(t => Time.time - t.Time > ToastDuration);
@@ -178,6 +181,7 @@ namespace CubeWorld.UI
             DrawHandAndInventoryButton(w, h);
             DrawPrompt(w, h);
             DrawEdgeGuardIndicator(w, h);
+            DrawSettings(h);
             DrawInfo(h);
             DrawToasts(w);
             DrawInventoryWindow(w, h);
@@ -391,7 +395,7 @@ namespace CubeWorld.UI
         // Botón "i" (abajo a la izquierda) y su ventanita de controles
         private void DrawInfo(float h)
         {
-            var button = new Rect(16, h - 16 - 44, 44, 44);
+            var button = new Rect(16 + 44 + 10, h - 16 - 44, 44, 44); // a la derecha del engranaje
             Register(button);
             Panel(button, _helpOpen ? HighlightColor : PanelColor, 22f);
             Outline(button, new Color(1f, 1f, 1f, 0.7f), 2f, 22f);
@@ -399,7 +403,11 @@ namespace CubeWorld.UI
             GUI.contentColor = _helpOpen ? Color.black : Color.white;
             GUI.Label(button, "i", _iconLetter);
             GUI.contentColor = prev;
-            if (GUI.Button(button, GUIContent.none, GUIStyle.none)) _helpOpen = !_helpOpen;
+            if (GUI.Button(button, GUIContent.none, GUIStyle.none))
+            {
+                _helpOpen = !_helpOpen;
+                if (_helpOpen) _settingsOpen = false;
+            }
 
             if (!_helpOpen) return;
 
@@ -421,6 +429,63 @@ namespace CubeWorld.UI
             Panel(popup, DarkPanelColor);
             Register(popup);
             GUI.Label(new Rect(popup.x + 14, popup.y + 10, popup.width - 24, popup.height - 16), text, _labelSmall);
+        }
+
+        // Botón de ajustes (engranaje, abajo a la izquierda) y su ventana
+        private void DrawSettings(float h)
+        {
+            var button = new Rect(16, h - 16 - 44, 44, 44);
+            Register(button);
+            Panel(button, _settingsOpen ? HighlightColor : PanelColor, 22f);
+            Outline(button, new Color(1f, 1f, 1f, 0.7f), 2f, 22f);
+            DrawGearIcon(button.center, _settingsOpen ? Color.black : Color.white, _settingsOpen ? HighlightColor : new Color(0.2f, 0.2f, 0.22f));
+            if (GUI.Button(button, GUIContent.none, GUIStyle.none))
+            {
+                _settingsOpen = !_settingsOpen;
+                if (_settingsOpen) _helpOpen = false;
+            }
+            if (!_settingsOpen) return;
+
+            // Velocidad: barra deslizante de niveles 1..N (nivel 1 = velocidad mínima, p. ej. 4).
+            var settings = _ctx.Settings;
+            int minSpeed = Mathf.RoundToInt(settings.MinPlayerSpeed);
+            int levels = Mathf.RoundToInt(settings.MaxPlayerSpeed) - minSpeed + 1;
+            int level = Mathf.RoundToInt(settings.PlayerSpeed) - minSpeed + 1;
+
+            const float width = 300f, height = 128f, pad = 18f;
+            var popup = new Rect(16, button.y - 10 - height, width, height);
+            Panel(popup, DarkPanelColor);
+            Register(popup);
+
+            GUI.Label(new Rect(popup.x + pad, popup.y + 6, width - pad * 2, 34), "Ajustes", _title);
+            GUI.Label(new Rect(popup.x + pad, popup.y + 42, width - pad * 2, 24), $"Velocidad del personaje: {level}", _labelSmall);
+
+            var slider = new Rect(popup.x + pad, popup.y + 72, width - pad * 2, 20);
+            float raw = GUI.HorizontalSlider(slider, level, 1f, levels);
+            int newLevel = Mathf.Clamp(Mathf.RoundToInt(raw), 1, levels);
+            if (newLevel != level) settings.PlayerSpeed = minSpeed + newLevel - 1; // se guarda solo
+
+            // Números 1..N bajo cada posición de la barra
+            float thumb = GUI.skin.horizontalSliderThumb.fixedWidth > 0 ? GUI.skin.horizontalSliderThumb.fixedWidth : 12f;
+            for (int i = 1; i <= levels; i++)
+            {
+                float t = levels > 1 ? (i - 1f) / (levels - 1f) : 0f;
+                float x = slider.x + thumb / 2f + t * (slider.width - thumb);
+                GUI.Label(new Rect(x - 15f, slider.yMax, 30f, 22f), i.ToString(), i == newLevel ? _labelCenterHighlight : _labelCenter);
+            }
+        }
+
+        private static void DrawGearIcon(Vector2 c, Color color, Color hole)
+        {
+            // 8 dientes alrededor + cuerpo redondo + agujero central
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * Mathf.PI / 4f;
+                var tooth = new Rect(c.x + Mathf.Cos(a) * 11f - 4f, c.y + Mathf.Sin(a) * 11f - 4f, 8f, 8f);
+                Panel(tooth, color, 2f);
+            }
+            Panel(new Rect(c.x - 11f, c.y - 11f, 22f, 22f), color, 11f);
+            Panel(new Rect(c.x - 4.5f, c.y - 4.5f, 9f, 9f), hole, 4.5f);
         }
 
         private void DrawToasts(float w)
@@ -482,6 +547,8 @@ namespace CubeWorld.UI
 
             _labelSmall = new GUIStyle(_label) { fontSize = 14 };
             _labelCenter = new GUIStyle(_label) { alignment = TextAnchor.MiddleCenter, fontSize = 16 };
+            _labelCenterHighlight = new GUIStyle(_labelCenter) { fontStyle = FontStyle.Bold };
+            _labelCenterHighlight.normal.textColor = HighlightColor;
             _title = new GUIStyle(_label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
             _iconLetter = new GUIStyle(_label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _iconLetter.normal.textColor = Color.white;
