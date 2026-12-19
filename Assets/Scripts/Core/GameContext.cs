@@ -34,6 +34,7 @@ namespace CubeWorld.Core
         public PlayerInteraction Interaction;
         public CameraRig CameraRig;
         public HudGUI Hud;
+        public Minimap Minimap;
 
         public SaveSystem SaveSystem;
     }

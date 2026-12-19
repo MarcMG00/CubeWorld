@@ -13,7 +13,7 @@ namespace CubeWorld.CameraSystem
     ///    PlayerInteraction llama a BeginDrag().
     /// La cámara puede bajar casi hasta el suelo para ver la parte de abajo de los cubos;
     /// nunca atraviesa la plataforma.
-    /// "Reiniciar cámara" vuelve a la vista por defecto. La rueda del ratón hace zoom.
+    /// La tecla R vuelve a la vista por defecto. La rueda del ratón hace zoom.
     /// </summary>
     public class CameraRig : MonoBehaviour
     {
@@ -75,6 +75,8 @@ namespace CubeWorld.CameraSystem
             if (_ctx == null) return;
             Vector2 mouse = InputAdapter.MousePosition;
             bool overUI = _ctx.Hud != null && _ctx.Hud.IsPointerOverUI(mouse);
+
+            if (InputAdapter.GetKeyDown(GameKey.ResetCamera)) ResetView();
 
             if (!_pressing && InputAdapter.RightClickDown && !overUI) BeginDrag(mouse, true);
 

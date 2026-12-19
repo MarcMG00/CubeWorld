@@ -11,6 +11,7 @@ namespace CubeWorld.InputHandling
         Inventory,  // Q (abre/cierra el inventario)
         Cancel,     // Escape
         Jump,       // Barra espaciadora
+        ResetCamera, // R
     }
 
     /// <summary>
@@ -63,6 +64,7 @@ namespace CubeWorld.InputHandling
                 case GameKey.Inventory: return k.qKey.wasPressedThisFrame;
                 case GameKey.Cancel: return k.escapeKey.wasPressedThisFrame;
                 case GameKey.Jump: return k.spaceKey.wasPressedThisFrame;
+                case GameKey.ResetCamera: return k.rKey.wasPressedThisFrame;
                 default: return false;
             }
         }
@@ -99,6 +101,7 @@ namespace CubeWorld.InputHandling
                 case GameKey.Inventory: return Input.GetKeyDown(KeyCode.Q);
                 case GameKey.Cancel: return Input.GetKeyDown(KeyCode.Escape);
                 case GameKey.Jump: return Input.GetKeyDown(KeyCode.Space);
+                case GameKey.ResetCamera: return Input.GetKeyDown(KeyCode.R);
                 default: return false;
             }
         }

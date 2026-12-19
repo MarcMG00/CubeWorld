@@ -34,23 +34,11 @@ para que Unity no te pregunte cada vez.
 | Guardar en el inventario lo que llevas | Inventario → **Guardar lo que llevo en la mano** |
 | Guardar partida | **E** (o clic) en el tótem dorado junto a la fuente |
 | Girar la cámara | **Clic derecho** mantenido + mover el ratón (siempre), o clic izquierdo **fuera de tu radio de 5 cubos** / en el vacío. Funciona mientras andas. Puede bajar casi al suelo para ver la parte de abajo de los cubos |
-| Volver a la cámara normal | Botón **Reiniciar cámara** (arriba a la derecha) |
+| Volver a la cámara normal | Tecla **R** |
 | Zoom | Rueda del ratón |
 | Ver los controles | Botón **i** (abajo a la izquierda) |
 | Cerrar ventanas / cancelar | Esc |
 
----|---|
-| Moverse | WASD o flechas |
-| Coger el cubo que tira la fuente | Clic sobre él, o **E** estando cerca |
-| Poner el cubo de la mano | Clic sobre la cara de un cubo o sobre la plataforma. Vista previa **verde** = se puede; **roja** = no (fuera de rango, pegado a la fuente...) |
-| Destruir un cubo | Con la mano vacía, clic sobre un cubo de tu radio → **Destruir cubo** |
-| Sacar / guardar un cubo del inventario | **Q** o clic en la casilla del inventario |
-| Guardar partida | **E** (o clic) en el tótem dorado junto a la fuente |
-| Girar la cámara | Botón **Girar cámara**, luego mantener clic y mover el ratón. Pulsar otra vez para fijar el ángulo |
-| Volver a la cámara normal | Botón **Reiniciar cámara** |
-| Zoom | Rueda del ratón |
-| Cancelar / cerrar menú | Esc |
-| Mostrar/ocultar la ayuda | H |
 
 ---
 
@@ -146,7 +134,8 @@ CubeWorld/
         │   └── CameraRig.cs       Cámara estilo Unrailed, modo girar, reinicio, zoom
         │
         ├── UI/
-        │   └── HudGUI.cs          Interfaz: monedas, mano, inventario, botones, ayuda, menú contextual
+        │   ├── HudGUI.cs          Interfaz: monedas, mano, inventario, botones, ayuda, menú contextual
+        │   └── Minimap.cs         Minimapa: cubos cercanos, fuente (siempre visible) y personaje
         │
         ├── InputHandling/
         │   └── InputAdapter.cs    ÚNICO sitio que lee teclado/ratón (funciona con el Input antiguo y el nuevo)
@@ -179,7 +168,8 @@ CubeWorld/
 | Qué se guarda y dónde | `Persistence/SaveSystem.cs` |
 | Cambiar teclas | `InputHandling/InputAdapter.cs` |
 | El salto | `Characters/PlayerController.cs` (busca `Jump`) y `GameConfig.jumpSpeed` |
-| Botón Reiniciar cámara, botón i, inventario | `UI/HudGUI.cs` (`DrawCameraButton`, `DrawInfo`, `DrawInventoryWindow`) |
+| Minimapa (qué dibuja) | `UI/Minimap.cs`; tamaño y alcance: `GameConfig.minimapSize` / `minimapRadius`; dónde va en pantalla: `HudGUI.DrawMinimap` |
+| Botón i, inventario | `UI/HudGUI.cs` (`DrawMinimap`, `DrawInfo`, `DrawInventoryWindow`) |
 
 ### Cómo fluye una acción (ejemplo: poner un cubo)
 
@@ -221,6 +211,10 @@ Esta separación **datos ↔ dibujo ↔ reglas ↔ eventos** es lo que hace el p
 - **Inventario**: la tecla Q solo abre la ventana; los objetos se cogen con clic (preparado para tener
   muchos tipos de objetos).
 - **WASD relativo a la cámara**: si giras la cámara, "W" sigue siendo "hacia arriba en pantalla".
+- **Minimapa** (arriba a la derecha, semitransparente): muestra los cubos en un radio de 32 cubos alrededor
+  del personaje (más claros cuanto más alta la columna), el personaje como punto marrón en el centro y la
+  fuente como punto rojo; si la fuente está lejos, el punto rojo se queda en el borde señalando su dirección.
+  Gira con la cámara: arriba en el mapa = hacia delante en pantalla.
 - **Cámara baja**: puede inclinarse hasta -35° (`cameraMinPitch`); si fuera a meterse bajo la plataforma,
   se queda a ras de suelo mirando hacia arriba, al personaje.
 - **Girar la cámara**: el clic derecho siempre gira. Además, un clic izquierdo que no sirve para nada en el mundo (fuera de tu radio, en el vacío, sobre una

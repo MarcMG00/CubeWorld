@@ -64,6 +64,12 @@ namespace CubeWorld.Core
         [Tooltip("Píxeles que hay que arrastrar antes de empezar a girar (evita giros por clics sueltos).")]
         public float cameraDragThreshold = 4f;
 
+        [Header("Minimapa")]
+        [Tooltip("Radio (en cubos) de la zona que muestra el minimapa alrededor del personaje.")]
+        public float minimapRadius = 32f;
+        [Tooltip("Tamaño del minimapa en pantalla (píxeles de referencia).")]
+        public float minimapSize = 170f;
+
         [Header("Luz")]
         [Tooltip("Intensidad del 'sol'. Si los colores claros se ven blancos, bájala.")]
         public float sunIntensity = 0.85f;

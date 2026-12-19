@@ -81,6 +81,8 @@ namespace CubeWorld.Core
             ctx.CameraRig.Init(ctx, cam, playerGo.transform);
 
             // 9. Interfaz y ratón
+            ctx.Minimap = gameObject.AddComponent<Minimap>();
+            ctx.Minimap.Init(ctx);
             ctx.Hud = gameObject.AddComponent<HudGUI>();
             ctx.Interaction = playerGo.AddComponent<PlayerInteraction>();
             ctx.Interaction.Init(ctx, cam);

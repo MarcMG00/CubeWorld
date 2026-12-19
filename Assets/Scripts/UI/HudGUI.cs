@@ -24,7 +24,7 @@ namespace CubeWorld.UI
     /// <summary>
     /// Interfaz en pantalla, dibujada con IMGUI (OnGUI):
     ///  - arriba a la izquierda: monedas (icono + número);
-    ///  - arriba a la derecha: botón "Reiniciar cámara" (para girarla: clic y arrastrar fuera de tu radio);
+    ///  - arriba a la derecha: minimapa (Minimap.cs);
     ///  - abajo a la izquierda: botón "i" que abre los controles;
     ///  - abajo en el centro: lo que llevas en la mano + icono del inventario (o tecla Q);
     ///  - ventana de inventario: clic en un objeto para cogerlo;
@@ -174,7 +174,7 @@ namespace CubeWorld.UI
             if (repaint) _drawingRects.Clear();
 
             DrawCoins();
-            DrawCameraButton(w);
+            DrawMinimap(w);
             DrawHandAndInventoryButton(w, h);
             DrawPrompt(w, h);
             DrawInfo(h);
@@ -228,14 +228,13 @@ namespace CubeWorld.UI
             }
         }
 
-        // Botón "Reiniciar cámara" (girar se hace con clic + arrastrar fuera de tu radio)
-        private void DrawCameraButton(float w)
+        // Minimapa (esquina superior derecha). La cámara se reinicia con la tecla R.
+        private void DrawMinimap(float w)
         {
-            const float bw = 200f, bh = 44f;
-            var reset = new Rect(w - 16 - bw, 16, bw, bh);
-            Register(reset);
-            if (GUI.Button(reset, "Reiniciar cámara", _button))
-                _ctx.CameraRig.ResetView();
+            float size = _ctx.Config.minimapSize;
+            var map = new Rect(w - 16 - size, 16, size, size);
+            Register(map);
+            _ctx.Minimap.Draw(map);
         }
 
         // Mano + icono de inventario (abajo en el centro)
@@ -405,8 +404,9 @@ namespace CubeWorld.UI
                 "E junto al tótem: guardar partida\n" +
                 "Clic derecho + arrastrar: girar cámara\n" +
                 "(o clic izquierdo fuera de tu radio)\n" +
+                "R: reiniciar la cámara\n" +
                 "Rueda: zoom · Esc: cerrar / cancelar";
-            var popup = new Rect(16, button.y - 10 - 264, 390, 264);
+            var popup = new Rect(16, button.y - 10 - 284, 390, 284);
             Panel(popup, DarkPanelColor);
             Register(popup);
             GUI.Label(new Rect(popup.x + 14, popup.y + 10, popup.width - 24, popup.height - 16), text, _labelSmall);
