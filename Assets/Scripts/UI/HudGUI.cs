@@ -272,7 +272,7 @@ namespace CubeWorld.UI
             }
             else
             {
-                Panel(new Rect(handRect.x + 12, handRect.y + 32, 28, 28), hand.Type.Color, 4f);
+                DrawBlockIcon(new Rect(handRect.x + 8, handRect.y + 28, 36, 36), hand.Type);
                 string from = hand.Source == ItemSource.Fountain ? "fuente" : "inventario";
                 GUI.Label(new Rect(handRect.x + 48, handRect.y + 28, handWidth - 54, 40),
                     $"{hand.Type.DisplayName}\n<size=12>de la {from}</size>", _labelSmall);
@@ -285,6 +285,21 @@ namespace CubeWorld.UI
                 ToggleInventory();
             DrawBagIcon(new Rect(bag.x + 14, bag.y + 10, size - 28, size - 22));
             GUI.Label(new Rect(bag.x + 5, bag.y + 2, 20, 18), "Q", _labelSmall);
+        }
+
+        /// <summary>Dibuja el icono de un tipo de bloque (foto hecha por BlockIconRenderer).</summary>
+        private void DrawBlockIcon(Rect r, BlockType type)
+        {
+            var icon = _ctx.BlockIcons != null ? _ctx.BlockIcons.Get(type) : null;
+            if (icon != null)
+            {
+                GUI.DrawTexture(r, icon, ScaleMode.ScaleToFit, true);
+                return;
+            }
+            // Por si acaso no hay icono: un cuadrado de su color
+            var inner = new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 8);
+            Panel(inner, type.Color, 4f);
+            Outline(inner, new Color(0f, 0f, 0f, 0.35f), 1.5f, 4f);
         }
 
         private static void DrawBagIcon(Rect r)
@@ -354,8 +369,7 @@ namespace CubeWorld.UI
                 {
                     if (_ctx.Interaction.TakeFromInventory(type)) _inventoryOpen = false;
                 }
-                Panel(new Rect(r.x + 18, r.y + 8, 36, 36), type.Color, 4f);
-                Outline(new Rect(r.x + 18, r.y + 8, 36, 36), new Color(0f, 0f, 0f, 0.35f), 1.5f, 4f);
+                DrawBlockIcon(new Rect(r.x + 14, r.y + 4, 44, 44), type);
                 GUI.Label(new Rect(r.x, r.y + 46, slot, 22), $"{items[i].Value}/{type.InventoryLimit}", _labelCenter);
             }
 

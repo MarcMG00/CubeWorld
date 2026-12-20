@@ -32,11 +32,13 @@ namespace CubeWorld.Core
     {
         public static event Action<PlacementInfo> CubePlaced;
         public static event Action<DestructionInfo> CubesDestroyed;
+        public static event Action<Vector3Int, string> CubePainted;
         public static event Action<string> Notification;
         public static event Action GameSaved;
 
         public static void RaiseCubePlaced(PlacementInfo info) => CubePlaced?.Invoke(info);
         public static void RaiseCubesDestroyed(DestructionInfo info) => CubesDestroyed?.Invoke(info);
+        public static void RaiseCubePainted(Vector3Int cell, string colorId) => CubePainted?.Invoke(cell, colorId);
         public static void Notify(string message) => Notification?.Invoke(message);
         public static void RaiseGameSaved() => GameSaved?.Invoke();
 
@@ -46,6 +48,7 @@ namespace CubeWorld.Core
         {
             CubePlaced = null;
             CubesDestroyed = null;
+            CubePainted = null;
             Notification = null;
             GameSaved = null;
         }

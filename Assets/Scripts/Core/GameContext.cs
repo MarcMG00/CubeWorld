@@ -4,6 +4,7 @@ using CubeWorld.Characters;
 using CubeWorld.Economy;
 using CubeWorld.Items;
 using CubeWorld.Painting;
+using CubeWorld.Progression;
 using CubeWorld.Persistence;
 using CubeWorld.Structures;
 using CubeWorld.UI;
@@ -41,8 +42,10 @@ namespace CubeWorld.Core
         public CameraRig CameraRig;
         public HudGUI Hud;
         public Minimap Minimap;
+        public BlockIconRenderer BlockIcons;
 
         public SaveSystem SaveSystem;
         public SettingsStore Settings;
+        public ProgressionManager Progression;
     }
 }

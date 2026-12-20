@@ -27,7 +27,8 @@ para que Unity no te pregunte cada vez.
 | Moverse | WASD o flechas (velocidad ajustable en el engranaje) |
 | Saltar | Barra espaciadora |
 | Modo borde (no caerse de los cubos) | **C** para activar/desactivar. También se desactiva al saltar |
-| Coger el cubo que tira la fuente | Clic sobre él, o **E** estando cerca |
+| Coger lo que tira la fuente (cubo o rail, 50 % cada uno) | Clic sobre él, o **E** estando cerca |
+| Poner un rail | Igual que un cubo, pero solo sobre el suelo o **encima** de un cubo. Se orienta hacia donde mira el personaje: al apuntar se ve un rail semitransparente (verde/rojo) con la dirección en la que quedará. Se puede pisar |
 | Poner el cubo de la mano | Clic sobre la cara de un cubo o sobre la plataforma. Vista previa **verde** = se puede; **roja** = no (fuera de rango, pegado a la fuente...) |
 | Destruir un cubo | Con la mano vacía, clic sobre un cubo de tu radio → **Destruir cubo** (si van a caer más de 20, te avisa antes) |
 | Abrir / cerrar el inventario | **Q** o clic en el icono de la mochila (abajo en el centro) |
@@ -98,7 +99,8 @@ CubeWorld/
         │   └── GameEvents.cs      Avisos globales (cubo puesto, cubos destruidos, mensajes...)
         │
         ├── Voxels/              ← el mundo de cubos
-        │   ├── BlockType.cs       Tipos de cubo (blanco, fuente...) + catálogo BlockRegistry
+        │   ├── BlockType.cs       Tipos de bloque (blanco, fuente, rail...) + catálogo BlockRegistry
+        │   ├── BlockShapes.cs     Cómo se dibuja cada tipo: CubeShape, RailShape (futuro: modelos de Blender)
         │   ├── VoxelWorld.cs      DATOS: qué cubo hay en cada celda; destruir con derrumbe
         │   ├── StructuralIntegrity.cs  Qué cubos se caen al quitar uno
         │   ├── VoxelRaycaster.cs  Qué cubo/cara hay bajo el ratón
@@ -116,6 +118,11 @@ CubeWorld/
         │   ├── CharacterModel.cs     Construye un muñeco de cubos (jugador, tendero, vista previa)
         │   ├── CharacterVisual.cs    Animación del muñeco del jugador al andar
         │   └── ReachZone.cs          Círculo azul del radio de alcance
+        │
+        ├── Progression/         ← progreso (preparado, aún sin misiones activas)
+        │   ├── ProgressStats.cs   Contadores: cubos colocados, pintados, destruidos, monedas ganadas...
+        │   ├── Stages.cs          Misiones, etapas, catálogo (ProgressionCatalog) y ProgressionManager
+        │   └── Zones.cs           Zonas desbloqueables (p. ej. "magma")
         │
         ├── Painting/            ← colores
         │   └── ColorCatalog.cs       Colores de la tienda (ColorCatalog), comprados (ColorCollection)
@@ -147,6 +154,7 @@ CubeWorld/
         │   ├── HudGUI.cs          Interfaz: monedas, mano, inventario, botones, ayuda, menú contextual
         │   ├── HudGUI.Windows.cs  Ventanas grandes: tienda + vista previa, paleta Colorear, confirmación
         │   ├── ColorPreviewStage.cs  Mini escena escondida que "fotografía" el personaje + 3x3 cubos
+        │   ├── BlockIconRenderer.cs  Hace al arrancar una "foto" de cada tipo de bloque → iconos del inventario
         │   └── Minimap.cs         Minimapa: cubos cercanos, fuente (siempre visible) y personaje
         │
         ├── InputHandling/
@@ -174,6 +182,10 @@ CubeWorld/
 | Por qué no me deja poner un cubo | `Building/PlacementRules.cs` |
 | Cómo se destruye y se derrumba | `PlayerInteraction.DestroyCube` → `VoxelWorld.DestroyWithCollapse` → `StructuralIntegrity` |
 | Cómo funciona la fuente | `Structures/Fountain.cs` |
+| Qué sale de la fuente y con qué probabilidad | `GameRoot` (busca `FountainLootTable`) + `GameConfig.fountainWeightNormal/Rail`; lógica en `Structures/FountainLootTable.cs` |
+| Curvas de los rails | `Voxels/BlockShapes.cs` → `RailShape.ResolveVariant` (cuándo es curva) y `BuildCurve` (dibujo) |
+| Añadir un tipo de bloque u objeto nuevo | `Voxels/BlockType.cs` (`BlockRegistry`) + su forma en `Voxels/BlockShapes.cs` (su icono de inventario se genera solo) |
+| Misiones, etapas y zonas | `Progression/Stages.cs` → `ProgressionCatalog` (hay ejemplos comentados) |
 | Cómo camina, sube escalones y cae | `Characters/PlayerController.cs` |
 | El aspecto del personaje | `Characters/CharacterVisual.cs` |
 | La cámara (seguir, girar, zoom) | `CameraSystem/CameraRig.cs`; quién decide si un clic gira: `PlayerInteraction.Update` |
@@ -227,6 +239,19 @@ Esta separación **datos ↔ dibujo ↔ reglas ↔ eventos** es lo que hace el p
   saca uno nuevo; si es del inventario, vuelve al inventario.
 - **Salto**: salta algo más de 1 cubo. El radio de 5 cubos se mide desde el último suelo pisado,
   así que saltar no sirve para llegar más alto: para eso siguen haciendo falta escalones.
+- **Rail**: es un objeto, no un cubo: se pisa (no se choca con él), va sobre el suelo o encima de un cubo,
+  no se le puede pegar nada encima ni sirve para sostener cubos, no se pinta y cae si quitas el cubo de debajo.
+  Se guarda en el inventario (máx. 20) y su orientación se guarda con la partida.
+- **Curvas de rail**: un rail con un vecino delante/detrás y otro a un lado (formando esquina) se dibuja
+  como curva. Un vecino solo cuenta si **apunta hacia él** (se colocó en esa dirección), para que dos vías
+  paralelas pegadas no se curven entre sí. Con 3 o 4 vecinos (cruces) se queda recto. Al poner o quitar
+  un rail, los de al lado se recalculan solos, y el rail "fantasma" ya muestra la curva antes de colocarlo.
+- **Fuente**: sortea con pesos (`FountainLootTable`). Hoy: cubo blanco 50 / rail 50. Cada entrada puede exigir
+  una zona desbloqueada (`requiredZone`): mientras no lo esté, no sale y el resto se reparte la probabilidad.
+- **Progreso (preparado)**: se cuentan estadísticas desde ya (se guardan con la partida). Las etapas son grupos
+  de misiones ("coloca 50 cubos", "colorea 200 cubos"...) que se completan en orden; al terminar una etapa se
+  puede desbloquear una zona. De momento no hay etapas definidas (ver ejemplos en `ProgressionCatalog`) ni
+  ventana de misiones: es el siguiente paso cuando quieras.
 - **Tienda**: a la izquierda de la fuente (mirando desde ella hacia la plataforma), ocupa un cuadrado de
   3x3 y no se puede construir en ella ni a 1 cubo de distancia. Es **sólida** (no se atraviesa) y solo se
   abre con **E** estando a 1 cubo o menos de su borde (no con clic). Con la tienda abierta, el personaje,
@@ -300,7 +325,22 @@ Otros comandos del menú **CubeWorld**:
 
 ---
 
-## 7. Programar el juego: Visual Studio
+## 7. Modelos y texturas externos (Blender, imágenes...)
+
+Hoy todo se dibuja con cubos creados por código (como el rail). Para traer cosas hechas fuera:
+
+1. **Dónde dejarlos**: dentro del proyecto, en `Assets/Resources/Models/` (modelos `.fbx` u `.obj` exportados
+   de Blender) y `Assets/Resources/Textures/` (imágenes `.png`). Lo que está en una carpeta `Resources`
+   se puede cargar por código por su nombre: `Resources.Load<GameObject>("Models/rail")`.
+2. **Desde Blender**: *File → Export → FBX*, con *Apply Scalings: FBX All*, *Forward: -Z Forward*, *Up: Y Up*.
+   Medida: 1 cubo del juego = 1 metro en Blender. El origen del modelo en el centro de su cubo.
+3. **En el código**: una clase nueva que implemente `IBlockShape` (en `Voxels/BlockShapes.cs`) que, en `Build`,
+   haga `Instantiate` del modelo cargado; y un `BlockType` que la use. Para un cubo con textura:
+   `MaterialFactory` + `material.mainTexture = Resources.Load<Texture2D>("Textures/magma")`.
+4. **Animaciones simples** (magma que brilla, agua que se mueve): un pequeño componente que cambie el color
+   o desplace la textura en `Update`, añadido desde la forma (`Build`).
+
+## 8. Programar el juego: Visual Studio
 
 Sí, puedes usar **Visual Studio 2022** (ya tienes el paquete de Unity para Visual Studio instalado en el proyecto).
 
@@ -328,7 +368,7 @@ Reglas importantes:
 
 ---
 
-## 8. Ponerlo en Git
+## 9. Ponerlo en Git
 
 ### Una sola vez
 
@@ -374,7 +414,7 @@ estén escritos en disco. Si prefieres no usar la terminal, **GitHub Desktop** o
 
 ---
 
-## 9. Si algo falla
+## 10. Si algo falla
 
 - **Errores rojos en la Console** al abrir el proyecto: cópiamelos tal cual y los arreglo.
 - **Todo sale rosa**: el material no encuentra su shader. Pasa si el proyecto usa HDRP; usa una plantilla

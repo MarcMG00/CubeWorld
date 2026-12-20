@@ -7,7 +7,7 @@ using UnityEngine;
 namespace CubeWorld.Structures
 {
     /// <summary>
-    /// Cubo suelto en el suelo (el que tira la fuente). Es un OBJETO: se puede atravesar.
+    /// Objeto suelto en el suelo (lo que tira la fuente: cubo, rail...). Se puede atravesar.
     /// Se coge con clic o con E.
     /// </summary>
     public class LooseCube : MonoBehaviour, IInteractable
@@ -34,7 +34,11 @@ namespace CubeWorld.Structures
             cube._to = to + Vector3.up * (Size / 2f);
             go.transform.position = from;
 
-            cube._visual = PrimitiveFactory.Cube("Visual", go.transform, Vector3.zero, Vector3.one * Size, type.Color).transform;
+            // Visual con la forma de su tipo (cubo, rail...), centrado en el objeto
+            var visual = type.Shape.Build(go.transform, type.Color);
+            visual.transform.localScale = Vector3.one * Size;
+            visual.transform.localPosition = -type.Shape.PreviewOffset * Size;
+            cube._visual = visual.transform;
 
             // Collider SOLO para que el ratón lo detecte (el personaje no usa física, lo atraviesa).
             var col = go.AddComponent<BoxCollider>();

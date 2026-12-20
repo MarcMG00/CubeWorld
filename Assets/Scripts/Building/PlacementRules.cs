@@ -23,11 +23,11 @@ namespace CubeWorld.Building
             ctx.World.HasBlock(cell) ? PlacementError.Occupied : PlacementError.None;
     }
 
-    /// <summary>Nada de cubos flotantes: siempre pegado a la plataforma o a otro cubo.</summary>
+    /// <summary>Nada de cubos flotantes: siempre pegado a la plataforma o a otro cubo (los rails, encima de algo).</summary>
     public class AttachedRule : IPlacementRule
     {
         public PlacementError Check(GameContext ctx, Vector3Int cell, BlockType type) =>
-            ctx.World.IsAttached(cell) ? PlacementError.None : PlacementError.Floating;
+            ctx.World.IsAttached(cell, type) ? PlacementError.None : PlacementError.Floating;
     }
 
     public class ReservedAreaRule : IPlacementRule
@@ -54,10 +54,10 @@ namespace CubeWorld.Building
             ctx.Player.IsWithinReach(cell) ? PlacementError.None : PlacementError.OutOfReach;
     }
 
-    /// <summary>No se puede poner un cubo dentro del cuerpo del personaje.</summary>
+    /// <summary>No se puede poner un cubo dentro del cuerpo del personaje (un rail, sí: se pisa).</summary>
     public class PlayerOverlapRule : IPlacementRule
     {
         public PlacementError Check(GameContext ctx, Vector3Int cell, BlockType type) =>
-            ctx.Player.OverlapsCell(cell) ? PlacementError.BlocksPlayer : PlacementError.None;
+            type.IsSolid && ctx.Player.OverlapsCell(cell) ? PlacementError.BlocksPlayer : PlacementError.None;
     }
 }

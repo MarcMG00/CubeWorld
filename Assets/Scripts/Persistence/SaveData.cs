@@ -11,12 +11,15 @@ namespace CubeWorld.Persistence
     [Serializable]
     public class SaveData
     {
-        public int version = 2; // 2: colores comprados y cubos pintados
+        public int version = 3; // 2: colores y pintura · 3: orientación, estadísticas, etapas y zonas
         public string savedAtUtc;
         public int coins;
         public List<SavedBlock> blocks = new List<SavedBlock>();
         public List<SavedStack> inventory = new List<SavedStack>();
         public List<string> unlockedColors = new List<string>();
+        public List<SavedStat> stats = new List<SavedStat>();
+        public List<string> completedStages = new List<string>();
+        public List<string> unlockedZones = new List<string>();
         public Vector3 playerPosition;
         public float cameraYaw;
         public float cameraPitch;
@@ -29,6 +32,14 @@ namespace CubeWorld.Persistence
         public int x, y, z;
         public string type;
         public string color; // vacío = color original
+        public int rot;      // orientación (0..3) de bloques como el rail
+    }
+
+    [Serializable]
+    public class SavedStat
+    {
+        public string id;
+        public long value;
     }
 
     [Serializable]

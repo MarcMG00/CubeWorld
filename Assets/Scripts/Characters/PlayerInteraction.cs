@@ -31,6 +31,11 @@ namespace CubeWorld.Characters
         private Material _previewMaterial;
         private Vector3Int? _pendingDestroy;
         private GameObject _selectionBox;
+        // "Fantasmas": copia semitransparente de los bloques que se giran (rail), para ver su orientación
+        private readonly System.Collections.Generic.Dictionary<string, GameObject> _ghosts =
+            new System.Collections.Generic.Dictionary<string, GameObject>();
+        private Material _ghostMaterial;
+        private GameObject _activeGhost;
         private Material _selectionMaterial;
 
         /// <summary>Cubo marcado para pintar (mientras la paleta "Colorear" está abierta).</summary>
@@ -51,6 +56,7 @@ namespace CubeWorld.Characters
             _preview.GetComponent<MeshRenderer>().receiveShadows = false;
             _preview.SetActive(false);
 
+            _ghostMaterial = MaterialFactory.Transparent(ctx.Config.previewValidColor);
             _selectionMaterial = MaterialFactory.Transparent(ctx.Config.paintSelectionColor);
             _selectionBox = PrimitiveFactory.MeshObject("PaintSelection", PrimitiveFactory.CubeMesh, _selectionMaterial,
                 null, Vector3.zero, Vector3.one * 1.1f, castShadows: false);
@@ -180,7 +186,11 @@ namespace CubeWorld.Characters
             }
 
             bool ok = error == PlacementError.None;
-            ShowPreview(target, ok ? _ctx.Config.previewValidColor : _ctx.Config.previewInvalidColor, 1f);
+            var color = ok ? _ctx.Config.previewValidColor : _ctx.Config.previewInvalidColor;
+            if (_ctx.Hand.Type.IsRotatable)
+                ShowGhost(target, _ctx.Hand.Type, color); // se ve el rail tal y como quedará (con su dirección)
+            else
+                ShowPreview(target, color, 1f, _ctx.Hand.Type.Shape);
 
             if (!click) return false;
             if (error == PlacementError.OutOfReach) return false; // fuera del radio → girar cámara
@@ -193,7 +203,8 @@ namespace CubeWorld.Characters
         {
             var type = _ctx.Hand.Type;
             var source = _ctx.Hand.Source;
-            if (!_ctx.World.SetBlock(cell, type)) return;
+            int rotation = type.IsRotatable ? FacingQuarter() : 0;
+            if (!_ctx.World.SetBlock(cell, type, rotation)) return;
 
             _ctx.Hand.Clear();
             _ctx.Wallet.Add(_ctx.Config.coinsPerPlacedCube);
@@ -225,12 +236,14 @@ namespace CubeWorld.Characters
             if (!click) return false;
 
             _pendingDestroy = cell;
-            _ctx.Hud.OpenContextMenu(InputAdapter.MousePosition, new[]
+            var options = new System.Collections.Generic.List<ContextMenuOption>
             {
-                new ContextMenuOption("Destruir cubo", () => RequestDestroy(cell)),
-                new ContextMenuOption("Colorear cubo", () => { _ctx.Hud.OpenPaintPalette(); SelectPaintTarget(cell); }),
-                new ContextMenuOption("Cancelar", null),
-            }, onClosed: () => _pendingDestroy = null);
+                new ContextMenuOption(type.Shape is CubeShape ? "Destruir cubo" : "Quitar " + type.DisplayName.ToLowerInvariant(), () => RequestDestroy(cell)),
+            };
+            if (type.IsPaintable)
+                options.Add(new ContextMenuOption("Colorear cubo", () => { _ctx.Hud.OpenPaintPalette(); SelectPaintTarget(cell); }));
+            options.Add(new ContextMenuOption("Cancelar", null));
+            _ctx.Hud.OpenContextMenu(InputAdapter.MousePosition, options.ToArray(), onClosed: () => _pendingDestroy = null);
             return true;
         }
 
@@ -282,6 +295,7 @@ namespace CubeWorld.Characters
         {
             var type = _ctx.World.GetBlock(cell);
             if (type == null || !type.IsDestructible) return;
+            if (!type.IsPaintable) { GameEvents.Notify(type.DisplayName + ": no se puede colorear"); return; }
             PaintTarget = cell;
         }
 
@@ -295,7 +309,8 @@ namespace CubeWorld.Characters
                 GameEvents.Notify("Primero haz clic en un cubo de tu radio");
                 return;
             }
-            _ctx.World.SetPaint(PaintTarget.Value, colorId);
+            if (_ctx.World.SetPaint(PaintTarget.Value, colorId))
+                GameEvents.RaiseCubePainted(PaintTarget.Value, colorId);
         }
 
         private void UpdateSelectionBox()
@@ -314,16 +329,73 @@ namespace CubeWorld.Characters
 
         // ───────────── Vista previa ─────────────
 
-        private void ShowPreview(Vector3Int cell, Color color, float scale)
+        /// <summary>Hacia dónde mira el personaje, en cuartos de vuelta (0 = +Z, 1 = +X, 2 = -Z, 3 = -X).</summary>
+        private int FacingQuarter()
         {
+            Vector3 f = transform.forward;
+            float angle = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg; // 0° = +Z
+            return Mathf.RoundToInt((angle + 360f) / 90f) % 4;
+        }
+
+        /// <summary>Caja de vista previa con la forma del bloque (un rail es una caja baja).</summary>
+        private void ShowPreview(Vector3Int cell, Color color, float scale, IBlockShape shape = null)
+        {
+            if (shape == null)
+            {
+                var existing = _ctx.World.GetBlock(cell);
+                shape = existing != null ? existing.Shape : CubeShape.Instance;
+            }
+            HideGhost();
             _preview.SetActive(true);
-            _preview.transform.position = new Vector3(cell.x + 0.5f, cell.y + 0.5f, cell.z + 0.5f);
-            _preview.transform.localScale = Vector3.one * scale;
+            _preview.transform.position = new Vector3(cell.x + 0.5f, cell.y + 0.5f, cell.z + 0.5f) + shape.PreviewOffset;
+            _preview.transform.localScale = shape.PreviewSize * scale;
             MaterialFactory.SetColor(_previewMaterial, color);
+        }
+
+        /// <summary>Muestra el bloque semitransparente, girado como quedará al colocarlo.</summary>
+        private void ShowGhost(Vector3Int cell, BlockType type, Color color)
+        {
+            if (_preview != null) _preview.SetActive(false);
+
+            // Rail: ¿quedará recto o en curva con los rails de al lado?
+            int rotation = FacingQuarter();
+            int variant = 0;
+            if (type.Shape is IConnectingShape connecting)
+                variant = connecting.ResolveVariant(_ctx.World, cell, rotation, out rotation);
+
+            string key = type.Id + ":" + variant;
+            if (!_ghosts.TryGetValue(key, out var ghost))
+            {
+                ghost = type.Shape is IConnectingShape c ? c.BuildVariant(variant, null, type.Color) : type.Shape.Build(null, type.Color);
+                ghost.name = "Ghost " + type.Id;
+                foreach (var r in ghost.GetComponentsInChildren<MeshRenderer>())
+                {
+                    r.sharedMaterial = _ghostMaterial;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    r.receiveShadows = false;
+                }
+                _ghosts[key] = ghost;
+            }
+            if (_activeGhost != null && _activeGhost != ghost) _activeGhost.SetActive(false);
+            _activeGhost = ghost;
+
+            MaterialFactory.SetColor(_ghostMaterial, color);
+            ghost.SetActive(true);
+            // Un pelín levantado y más grande para que no se mezcle con el suelo
+            ghost.transform.position = new Vector3(cell.x + 0.5f, cell.y + 0.52f, cell.z + 0.5f);
+            ghost.transform.rotation = Quaternion.Euler(0f, rotation * 90f, 0f);
+            ghost.transform.localScale = Vector3.one * 1.04f;
+        }
+
+        private void HideGhost()
+        {
+            if (_activeGhost != null) _activeGhost.SetActive(false);
+            _activeGhost = null;
         }
 
         private void HidePreview()
         {
+            HideGhost();
             if (_preview != null) _preview.SetActive(false);
         }
     }

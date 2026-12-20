@@ -7,7 +7,7 @@ namespace CubeWorld.Structures
 {
     /// <summary>
     /// La fuente roja: torre de 5x1 cubos en el centro del lado izquierdo.
-    /// Saca UN cubo y lo deja en el suelo. Solo saca el siguiente cuando el jugador
+    /// Saca UN objeto (sorteado con FountainLootTable: cubo, rail...) y lo deja en el suelo. Solo saca el siguiente cuando el jugador
     /// ha cogido ese cubo Y lo ha colocado.
     /// Además reserva un radio de 2 cubos a su alrededor donde no se puede construir.
     /// </summary>
@@ -53,7 +53,8 @@ namespace CubeWorld.Structures
             if (_current != null) return;
             if (!_ctx.Hand.IsEmpty && _ctx.Hand.Source == ItemSource.Fountain) return;
 
-            var type = _loot.Roll();
+            // Sorteo: cada objeto tiene su probabilidad; algunos exigen una zona desbloqueada.
+            var type = _loot.Roll(_ctx.Progression.Zones.IsUnlocked);
             if (type == null) return;
 
             var top = new Vector3(BaseCell.x + 0.5f, _ctx.Config.fountainHeight + 0.3f, BaseCell.z + 0.5f);

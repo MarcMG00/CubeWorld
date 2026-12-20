@@ -49,7 +49,13 @@ namespace CubeWorld.Characters
             if (_heldCube != null) Destroy(_heldCube);
             _heldCube = null;
             if (_ctx.Hand.IsEmpty) return;
-            _heldCube = PrimitiveFactory.Cube("HeldCube", _heldAnchor, Vector3.zero, Vector3.one * 0.45f, _ctx.Hand.Type.Color);
+            // Se dibuja con la forma de su tipo (cubo, rail...), en pequeño
+            var type = _ctx.Hand.Type;
+            const float scale = 0.45f;
+            _heldCube = type.Shape.Build(_heldAnchor, type.Color);
+            _heldCube.name = "Held " + type.Id;
+            _heldCube.transform.localScale = Vector3.one * scale;
+            _heldCube.transform.localPosition = -type.Shape.PreviewOffset * scale;
             ScaleTween.Pop(_heldCube);
         }
 

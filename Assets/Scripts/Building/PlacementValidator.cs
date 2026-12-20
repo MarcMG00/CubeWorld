@@ -56,7 +56,7 @@ namespace CubeWorld.Building
             {
                 case PlacementError.OutOfBounds: return "Fuera de la plataforma";
                 case PlacementError.Occupied: return "Ahí ya hay un cubo";
-                case PlacementError.Floating: return "El cubo tiene que ir pegado a otro cubo";
+                case PlacementError.Floating: return "Tiene que ir pegado a un cubo (un rail, encima del suelo o de un cubo)";
                 case PlacementError.Reserved: return "No puedes construir tan cerca de la fuente o del tótem";
                 case PlacementError.OutOfReach: return "Demasiado lejos: acércate (radio de 5 cubos)";
                 case PlacementError.BlocksPlayer: return "No puedes poner un cubo donde estás tú";

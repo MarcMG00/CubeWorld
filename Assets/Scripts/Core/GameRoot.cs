@@ -4,6 +4,7 @@ using CubeWorld.Characters;
 using CubeWorld.Economy;
 using CubeWorld.Items;
 using CubeWorld.Painting;
+using CubeWorld.Progression;
 using CubeWorld.Persistence;
 using CubeWorld.Structures;
 using CubeWorld.UI;
@@ -52,6 +53,8 @@ namespace CubeWorld.Core
             // 4. Sistemas "de bolsillo" del jugador
             ctx.Inventory = new Inventory();
             ctx.Wallet = new Wallet();
+            ctx.Progression = new ProgressionManager();          // estadísticas, misiones, etapas y zonas
+            ctx.Wallet.Changed += ctx.Progression.OnCoinsChanged;
             ctx.Hand = new PlayerHand();
             ctx.SaveSystem = new SaveSystem();
             ctx.Settings = new SettingsStore(cfg.playerSpeed, cfg.playerSpeedMin, cfg.playerSpeedMax);
@@ -61,7 +64,12 @@ namespace CubeWorld.Core
             var fountainCell = new Vector3Int(cfg.fountainColumnX, 0, size / 2);
             ctx.Fountain = new GameObject("Fountain").AddComponent<Fountain>();
             ctx.Fountain.transform.SetParent(transform, false);
-            ctx.Fountain.Init(ctx, fountainCell, new FountainLootTable().Add(ctx.Blocks.Normal, 100f));
+            // Sorteo de la fuente: cada objeto con su peso (y, en el futuro, la zona que exige)
+            var loot = new FountainLootTable()
+                .Add(ctx.Blocks.Normal, cfg.fountainWeightNormal)
+                .Add(ctx.Blocks.Rail, cfg.fountainWeightRail);
+            // Futuro: .Add(ctx.Blocks.Magma, 10f, requiredZone: "magma")
+            ctx.Fountain.Init(ctx, fountainCell, loot);
 
             var totemCell = new Vector3Int(
                 fountainCell.x + cfg.totemOffsetFromFountain.x, 0, fountainCell.z + cfg.totemOffsetFromFountain.y);
@@ -100,6 +108,8 @@ namespace CubeWorld.Core
             // 9. Interfaz y ratón
             ctx.ColorPreview = gameObject.AddComponent<ColorPreviewStage>();
             ctx.ColorPreview.Init(ctx, cam);
+            ctx.BlockIcons = gameObject.AddComponent<BlockIconRenderer>(); // "fotos" para el inventario
+            ctx.BlockIcons.Init(ctx, cam);
             ctx.Minimap = gameObject.AddComponent<Minimap>();
             ctx.Minimap.Init(ctx);
             ctx.Hud = gameObject.AddComponent<HudGUI>();

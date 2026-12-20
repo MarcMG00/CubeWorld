@@ -41,10 +41,14 @@ namespace CubeWorld.Persistence
                         x = pair.Key.x, y = pair.Key.y, z = pair.Key.z,
                         type = pair.Value.Id,
                         color = ctx.World.GetPaint(pair.Key) ?? "",
+                        rot = ctx.World.GetRotation(pair.Key),
                     });
                 }
 
                 data.unlockedColors.AddRange(ctx.OwnedColors.OwnedIds);
+                foreach (var s in ctx.Progression.Stats.Entries) data.stats.Add(new SavedStat { id = s.Key, value = s.Value });
+                data.completedStages.AddRange(ctx.Progression.CompletedStageIds);
+                data.unlockedZones.AddRange(ctx.Progression.Zones.UnlockedIds);
 
                 foreach (var pair in ctx.Inventory.Entries)
                     if (pair.Value > 0) data.inventory.Add(new SavedStack { type = pair.Key.Id, count = pair.Value });
@@ -83,13 +87,18 @@ namespace CubeWorld.Persistence
                 {
                     if (!ctx.Blocks.TryGet(b.type, out var type)) continue;
                     var cell = new Vector3Int(b.x, b.y, b.z);
-                    ctx.World.SetBlock(cell, type);
+                    ctx.World.SetBlock(cell, type, b.rot);
                     if (!string.IsNullOrEmpty(b.color) && ctx.Colors.TryGet(b.color, out _))
                         ctx.World.SetPaint(cell, b.color);
                 }
 
                 if (data.unlockedColors != null)
                     foreach (var id in data.unlockedColors) ctx.OwnedColors.Unlock(id);
+
+                var stats = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, long>>();
+                if (data.stats != null)
+                    foreach (var s in data.stats) stats.Add(new System.Collections.Generic.KeyValuePair<string, long>(s.id, s.value));
+                ctx.Progression.Load(stats, data.completedStages, data.unlockedZones);
 
                 foreach (var s in data.inventory)
                     if (ctx.Blocks.TryGet(s.type, out var type))

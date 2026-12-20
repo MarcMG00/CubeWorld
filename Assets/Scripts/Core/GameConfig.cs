@@ -41,6 +41,13 @@ namespace CubeWorld.Core
 
         [Header("Inventario y economía")]
         public int normalCubeInventoryLimit = 20;
+        public int railInventoryLimit = 20;
+
+        [Header("Fuente: probabilidades (pesos relativos)")]
+        [Tooltip("Peso del cubo blanco en el sorteo de la fuente.")]
+        public float fountainWeightNormal = 50f;
+        [Tooltip("Peso del rail en el sorteo de la fuente (50 y 50 = mitad y mitad).")]
+        public float fountainWeightRail = 50f;
         public int coinsPerPlacedCube = 2;
         public int coinsPerDestroyedCube = 1;
         [Tooltip("Si al destruir un cubo se van a quitar MÁS cubos que este número, se pide confirmación.")]

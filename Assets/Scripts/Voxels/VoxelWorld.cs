@@ -23,6 +23,8 @@ namespace CubeWorld.Voxels
         private readonly Dictionary<Vector3Int, BlockType> _blocks = new Dictionary<Vector3Int, BlockType>();
         // Color pintado de cada cubo (id del catálogo de colores). Sin entrada = color original del tipo.
         private readonly Dictionary<Vector3Int, string> _paint = new Dictionary<Vector3Int, string>();
+        // Orientación de los bloques que se pueden girar (0..3 = 0°, 90°, 180°, 270°). Sin entrada = 0.
+        private readonly Dictionary<Vector3Int, int> _rotation = new Dictionary<Vector3Int, int>();
 
         public int Size { get; }
         public int MaxHeight { get; }
@@ -79,18 +81,42 @@ namespace CubeWorld.Voxels
         }
 
         /// <summary>¿Tocaría esta celda la plataforma u otro cubo?</summary>
-        public bool IsAttached(Vector3Int c)
+        /// <summary>
+        /// ¿Se sostendría un bloque de este tipo en esta celda?
+        ///  - Bloques normales: tocando la plataforma o pegados a un bloque que admita pegarse (no a un rail).
+        ///  - Bloques que necesitan apoyo debajo (rail): sobre la plataforma o encima de un bloque sólido.
+        /// </summary>
+        public bool IsAttached(Vector3Int c, BlockType type)
         {
+            if (type != null && type.RequiresSupportBelow)
+            {
+                if (c.y == 0) return true;
+                var below = GetBlock(c + Vector3Int.down);
+                return below != null && below.IsSolid && below.SupportsAttachment;
+            }
+
             if (c.y == 0) return true; // apoyado en la plataforma
             foreach (var n in Neighbours6)
-                if (HasBlock(c + n)) return true;
+            {
+                var neighbour = GetBlock(c + n);
+                if (neighbour != null && neighbour.SupportsAttachment) return true;
+            }
             return false;
         }
 
-        public bool SetBlock(Vector3Int c, BlockType type)
+        /// <summary>Orientación del bloque (0..3, en pasos de 90°).</summary>
+        public int GetRotation(Vector3Int c)
+        {
+            _rotation.TryGetValue(c, out var r);
+            return r;
+        }
+
+        public bool SetBlock(Vector3Int c, BlockType type, int rotation = 0)
         {
             if (type == null || !InBounds(c) || _blocks.ContainsKey(c)) return false;
             _blocks[c] = type;
+            rotation = ((rotation % 4) + 4) % 4;
+            if (rotation != 0) _rotation[c] = rotation;
             BlockAdded?.Invoke(c, type);
             return true;
         }
@@ -100,6 +126,7 @@ namespace CubeWorld.Voxels
             if (!_blocks.TryGetValue(c, out var type)) return null;
             _blocks.Remove(c);
             _paint.Remove(c); // un cubo destruido pierde su pintura
+            _rotation.Remove(c);
             BlockRemoved?.Invoke(c, type);
             return type;
         }

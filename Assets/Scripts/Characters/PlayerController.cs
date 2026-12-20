@@ -229,7 +229,8 @@ namespace CubeWorld.Characters
         {
             if (c.y < 0) return true;                          // la plataforma
             if (!_ctx.World.InBoundsXZ(c.x, c.z)) return true; // borde = pared invisible
-            if (_ctx.World.HasBlock(c)) return true;
+            var block = _ctx.World.GetBlock(c);
+            if (block != null && block.IsSolid) return true;   // los rails no son sólidos: se pisan
             foreach (var o in _obstacles)                      // objetos sólidos (tienda...)
                 if (o.IsSolid(c)) return true;
             return false;
