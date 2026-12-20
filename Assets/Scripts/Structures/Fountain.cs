@@ -66,6 +66,9 @@ namespace CubeWorld.Structures
             if (cube == _current) _current = null;
         }
 
+        /// <summary>Saca el siguiente objeto en un momento (cuando el anterior fue directo al inventario).</summary>
+        internal void SpawnNextSoon() => _spawnTimer = 0.35f;
+
         private void OnCubePlaced(PlacementInfo info)
         {
             if (info.Source == ItemSource.Fountain) _spawnTimer = 0.35f;

@@ -41,7 +41,6 @@ namespace CubeWorld.Core
 
         [Header("Inventario y economía")]
         public int normalCubeInventoryLimit = 20;
-        public int railInventoryLimit = 20;
 
         [Header("Fuente: probabilidades (pesos relativos)")]
         [Tooltip("Peso del cubo blanco en el sorteo de la fuente.")]
@@ -82,6 +81,12 @@ namespace CubeWorld.Core
         public float cameraMinHeight = 0.4f;
         [Tooltip("Píxeles que hay que arrastrar antes de empezar a girar (evita giros por clics sueltos).")]
         public float cameraDragThreshold = 4f;
+
+        [Header("Ver a través de lo que tapa al personaje")]
+        [Tooltip("Radio (en cubos) alrededor de la línea cámara→personaje que se vuelve transparente.")]
+        public float occlusionRadius = 2.2f;
+        [Tooltip("Opacidad de los bloques que tapan al personaje (0 = invisibles, 1 = opacos).")]
+        [Range(0f, 1f)] public float occlusionAlpha = 0.25f;
 
         [Header("Minimapa")]
         [Tooltip("Radio (en cubos) de la zona que muestra el minimapa alrededor del personaje.")]

@@ -21,8 +21,12 @@ namespace CubeWorld.Voxels
         public readonly bool IsDestructible;
         /// <summary>Parte fija del mapa (fuente...): no se guarda y sostiene a los cubos que se le peguen.</summary>
         public readonly bool IsStructure;
-        /// <summary>Cuántos caben en el inventario (0 = no se puede guardar).</summary>
+        /// <summary>Cuántos caben en el inventario (0 = no se puede guardar; Unlimited = sin límite).</summary>
         public readonly int InventoryLimit;
+
+        /// <summary>Valor de InventoryLimit para "sin límite".</summary>
+        public const int Unlimited = int.MaxValue;
+        public bool HasUnlimitedStorage => InventoryLimit == Unlimited;
 
         // ── Opcionales (con sus valores por defecto = un cubo normal) ──
 
@@ -38,6 +42,11 @@ namespace CubeWorld.Voxels
         public bool IsPaintable { get; set; } = true;
         /// <summary>¿Se orienta según hacia dónde mira el personaje al colocarlo?</summary>
         public bool IsRotatable { get; set; }
+        /// <summary>
+        /// Al cogerlo de la fuente, ¿va directo al inventario (sin pasar por la mano)?
+        /// Así la fuente suelta enseguida el siguiente objeto.
+        /// </summary>
+        public bool StoresOnPickup { get; set; }
 
         public BlockType(string id, string displayName, Color color, bool isDestructible, bool isStructure, int inventoryLimit)
         {
@@ -75,7 +84,7 @@ namespace CubeWorld.Voxels
             // Rail estilo Unrailed: se pone sobre el suelo o encima de un cubo, se pisa, no se pinta
             // y se orienta según hacia dónde mira el personaje.
             Rail = Register(new BlockType("rail", "Rail", new Color(0.62f, 0.64f, 0.68f),
-                isDestructible: true, isStructure: false, inventoryLimit: cfg.railInventoryLimit)
+                isDestructible: true, isStructure: false, inventoryLimit: BlockType.Unlimited)
             {
                 Shape = RailShape.Instance,
                 IsSolid = false,
@@ -83,6 +92,7 @@ namespace CubeWorld.Voxels
                 RequiresSupportBelow = true,
                 IsPaintable = false,
                 IsRotatable = true,
+                StoresOnPickup = true, // todo lo que no es un cubo normal va directo al inventario (sin límite)
             });
 
             // Futuro, por ejemplo:

@@ -13,6 +13,7 @@ namespace CubeWorld.Rendering
     {
         private static Shader _lit;
         private static readonly Dictionary<Color, Material> OpaqueCache = new Dictionary<Color, Material>();
+        private static readonly Dictionary<Color, Material> TransparentCache = new Dictionary<Color, Material>();
 
         private static bool IsUrp => GraphicsSettings.currentRenderPipeline != null;
 
@@ -44,6 +45,15 @@ namespace CubeWorld.Rendering
             SetColor(m, color);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.1f);
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.1f);
+            return m;
+        }
+
+        /// <summary>Material semitransparente compartido (se reutiliza para el mismo color+transparencia).</summary>
+        public static Material TransparentShared(Color color)
+        {
+            if (TransparentCache.TryGetValue(color, out var cached) && cached != null) return cached;
+            var m = Transparent(color);
+            TransparentCache[color] = m;
             return m;
         }
 

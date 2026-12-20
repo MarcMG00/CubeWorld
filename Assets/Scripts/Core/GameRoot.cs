@@ -104,6 +104,7 @@ namespace CubeWorld.Core
             // 8. Cámara que sigue al personaje
             ctx.CameraRig = cam.gameObject.AddComponent<CameraRig>();
             ctx.CameraRig.Init(ctx, cam, playerGo.transform);
+            cam.gameObject.AddComponent<OcclusionFader>().Init(ctx, cam); // tejados/paredes que tapan → transparentes
 
             // 9. Interfaz y ratón
             ctx.ColorPreview = gameObject.AddComponent<ColorPreviewStage>();

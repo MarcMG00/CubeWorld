@@ -83,7 +83,8 @@ namespace CubeWorld.Characters
 
             bool click = InputAdapter.LeftClickDown;
             Ray ray = _cam.ScreenPointToRay(mouse);
-            bool hasVoxel = VoxelRaycaster.Raycast(_ctx.World, ray, MaxRayDistance, out VoxelHit hit);
+            // Los bloques que se ven transparentes (tapaban al personaje) se atraviesan con el ratón.
+            bool hasVoxel = VoxelRaycaster.Raycast(_ctx.World, ray, MaxRayDistance, out VoxelHit hit, _ctx.WorldRenderer.IsFaded);
             float voxelDistance = hasVoxel ? hit.Distance : float.PositiveInfinity;
 
             // ¿Hay un objeto (cubo suelto, tótem) más cerca que el primer cubo?

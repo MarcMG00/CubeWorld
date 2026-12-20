@@ -22,7 +22,9 @@ namespace CubeWorld.Voxels
     /// </summary>
     public static class VoxelRaycaster
     {
-        public static bool Raycast(VoxelWorld world, Ray ray, float maxDistance, out VoxelHit hit)
+        /// <param name="ignore">Celdas que el rayo atraviesa como si no estuvieran (p. ej. las transparentes).</param>
+        public static bool Raycast(VoxelWorld world, Ray ray, float maxDistance, out VoxelHit hit,
+            System.Func<Vector3Int, bool> ignore = null)
         {
             hit = default(VoxelHit);
             Vector3 d = ray.direction;
@@ -60,7 +62,7 @@ namespace CubeWorld.Voxels
             {
                 if (cell.y < -1) return false;
 
-                if (IsHit(world, cell, out bool isFloor))
+                if (IsHit(world, cell, out bool isFloor) && (isFloor || ignore == null || !ignore(cell)))
                 {
                     hit = new VoxelHit { Cell = cell, Normal = normal, Distance = tStart + t, IsFloor = isFloor };
                     return true;

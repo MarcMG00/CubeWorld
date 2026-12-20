@@ -14,6 +14,10 @@ namespace CubeWorld.Voxels
     public class VoxelRenderer : MonoBehaviour
     {
         private readonly Dictionary<Vector3Int, GameObject> _visuals = new Dictionary<Vector3Int, GameObject>();
+        // Bloques que se ven semitransparentes porque tapan al personaje (OcclusionFader)
+        private readonly HashSet<Vector3Int> _faded = new HashSet<Vector3Int>();
+        private readonly List<Vector3Int> _tmp = new List<Vector3Int>();
+        private float _fadeAlpha = 0.25f;
         private VoxelWorld _world;
         private Transform _root;
 
@@ -73,7 +77,66 @@ namespace CubeWorld.Voxels
             go.name = $"{type.Id} {cell}";
             go.transform.position = new Vector3(cell.x + 0.5f, cell.y + 0.5f, cell.z + 0.5f);
             go.transform.rotation = Quaternion.Euler(0f, rotation * 90f, 0f);
+            if (_faded.Contains(cell)) ApplyFade(go, true);
             return go;
+        }
+
+        // ───────────── Transparencia de lo que tapa al personaje ─────────────
+
+        public bool IsFaded(Vector3Int cell) => _faded.Contains(cell);
+
+        /// <summary>Deja semitransparentes exactamente estas celdas (y vuelve opacas las demás).</summary>
+        public void SetFadedCells(HashSet<Vector3Int> cells, float alpha)
+        {
+            _fadeAlpha = alpha;
+            _tmp.Clear();
+            foreach (var c in _faded) if (!cells.Contains(c)) _tmp.Add(c);
+            foreach (var c in _tmp)
+            {
+                _faded.Remove(c);
+                if (_visuals.TryGetValue(c, out var go)) ApplyFade(go, false);
+            }
+            foreach (var c in cells)
+            {
+                if (!_faded.Add(c)) continue;
+                if (_visuals.TryGetValue(c, out var go)) ApplyFade(go, true);
+            }
+        }
+
+        private class FadeData
+        {
+            public MeshRenderer[] Renderers;
+            public Material[] Originals;
+        }
+
+        // Materiales originales de cada visual atenuado (para restaurarlos)
+        private readonly Dictionary<GameObject, FadeData> _fadeData = new Dictionary<GameObject, FadeData>();
+
+        /// <summary>Cambia los materiales de un visual por su versión transparente (o los restaura).</summary>
+        private void ApplyFade(GameObject go, bool faded)
+        {
+            if (faded)
+            {
+                if (_fadeData.ContainsKey(go)) return; // ya está atenuado
+                var data = new FadeData { Renderers = go.GetComponentsInChildren<MeshRenderer>() };
+                data.Originals = new Material[data.Renderers.Length];
+                for (int i = 0; i < data.Renderers.Length; i++)
+                {
+                    var r = data.Renderers[i];
+                    data.Originals[i] = r.sharedMaterial;
+                    var color = r.sharedMaterial != null ? r.sharedMaterial.color : Color.white;
+                    color.a = _fadeAlpha;
+                    r.sharedMaterial = MaterialFactory.TransparentShared(color);
+                }
+                _fadeData[go] = data;
+            }
+            else
+            {
+                if (!_fadeData.TryGetValue(go, out var data)) return;
+                for (int i = 0; i < data.Renderers.Length; i++)
+                    if (data.Renderers[i] != null) data.Renderers[i].sharedMaterial = data.Originals[i];
+                _fadeData.Remove(go);
+            }
         }
 
         private static readonly Vector3Int[] Horizontal =
@@ -90,6 +153,7 @@ namespace CubeWorld.Voxels
                 var type = _world.GetBlock(n);
                 if (type == null || !(type.Shape is IConnectingShape)) continue;
                 if (!_visuals.TryGetValue(n, out var old)) continue;
+                _fadeData.Remove(old);
                 Destroy(old);
                 _visuals[n] = CreateVisual(n, type);
             }
@@ -106,7 +170,9 @@ namespace CubeWorld.Voxels
         {
             if (!_visuals.TryGetValue(cell, out var go)) return;
             var type = _world.GetBlock(cell);
+            bool faded = _fadeData.Remove(go); // se vuelve a atenuar después con el color nuevo
             type.Shape.ApplyColor(go, ColorOf(cell, type));
+            if (faded) ApplyFade(go, true);
             if (AnimateChanges) ScaleTween.Pop(go, 0.15f);
         }
 
@@ -114,6 +180,8 @@ namespace CubeWorld.Voxels
         {
             if (!_visuals.TryGetValue(cell, out var go)) return;
             _visuals.Remove(cell);
+            _faded.Remove(cell);
+            _fadeData.Remove(go);
             if (AnimateChanges) ScaleTween.ShrinkAndDestroy(go);
             else Destroy(go);
             RefreshConnectingNeighbours(cell);

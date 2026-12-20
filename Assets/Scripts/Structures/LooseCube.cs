@@ -73,6 +73,17 @@ namespace CubeWorld.Structures
 
         public void Interact(GameContext ctx)
         {
+            // Objetos (rails...): directos al inventario, y la fuente suelta el siguiente.
+            if (Type.StoresOnPickup)
+            {
+                if (ctx.Inventory.Add(Type, 1) != 1) { GameEvents.Notify("El inventario está lleno"); return; }
+                GameEvents.Notify($"+1 {Type.DisplayName} al inventario");
+                _owner.NotifyTaken(this);
+                _owner.SpawnNextSoon();
+                Destroy(gameObject);
+                return;
+            }
+
             if (!ctx.Hand.IsEmpty)
             {
                 GameEvents.Notify("Ya tienes un cubo en la mano");

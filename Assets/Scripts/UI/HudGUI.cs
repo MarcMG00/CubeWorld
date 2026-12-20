@@ -370,7 +370,7 @@ namespace CubeWorld.UI
                     if (_ctx.Interaction.TakeFromInventory(type)) _inventoryOpen = false;
                 }
                 DrawBlockIcon(new Rect(r.x + 14, r.y + 4, 44, 44), type);
-                GUI.Label(new Rect(r.x, r.y + 46, slot, 22), $"{items[i].Value}/{type.InventoryLimit}", _labelCenter);
+                GUI.Label(new Rect(r.x, r.y + 46, slot, 22), type.HasUnlimitedStorage ? $"x{items[i].Value}" : $"{items[i].Value}/{type.InventoryLimit}", _labelCenter);
             }
 
             float footerY = top + rows * slot + (rows - 1) * gap + 6f;

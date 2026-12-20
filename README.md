@@ -27,7 +27,7 @@ para que Unity no te pregunte cada vez.
 | Moverse | WASD o flechas (velocidad ajustable en el engranaje) |
 | Saltar | Barra espaciadora |
 | Modo borde (no caerse de los cubos) | **C** para activar/desactivar. También se desactiva al saltar |
-| Coger lo que tira la fuente (cubo o rail, 50 % cada uno) | Clic sobre él, o **E** estando cerca |
+| Coger lo que tira la fuente (cubo o rail, 50 % cada uno) | Clic sobre él, o **E** estando cerca. El cubo blanco va a la mano; los rails (y todo lo que no sea cubo normal) van **directos al inventario** y la fuente suelta el siguiente |
 | Poner un rail | Igual que un cubo, pero solo sobre el suelo o **encima** de un cubo. Se orienta hacia donde mira el personaje: al apuntar se ve un rail semitransparente (verde/rojo) con la dirección en la que quedará. Se puede pisar |
 | Poner el cubo de la mano | Clic sobre la cara de un cubo o sobre la plataforma. Vista previa **verde** = se puede; **roja** = no (fuera de rango, pegado a la fuente...) |
 | Destruir un cubo | Con la mano vacía, clic sobre un cubo de tu radio → **Destruir cubo** (si van a caer más de 20, te avisa antes) |
@@ -148,7 +148,8 @@ CubeWorld/
         │   └── SettingsStore.cs   Ajustes del jugador (settings.json, se guardan solos)
         │
         ├── CameraSystem/
-        │   └── CameraRig.cs       Cámara estilo Unrailed, modo girar, reinicio, zoom
+        │   ├── CameraRig.cs       Cámara estilo Unrailed, giro, reinicio (R), zoom
+        │   └── OcclusionFader.cs  Vuelve transparente lo que tapa al personaje (tejados, paredes)
         │
         ├── UI/
         │   ├── HudGUI.cs          Interfaz: monedas, mano, inventario, botones, ayuda, menú contextual
@@ -183,6 +184,7 @@ CubeWorld/
 | Cómo se destruye y se derrumba | `PlayerInteraction.DestroyCube` → `VoxelWorld.DestroyWithCollapse` → `StructuralIntegrity` |
 | Cómo funciona la fuente | `Structures/Fountain.cs` |
 | Qué sale de la fuente y con qué probabilidad | `GameRoot` (busca `FountainLootTable`) + `GameConfig.fountainWeightNormal/Rail`; lógica en `Structures/FountainLootTable.cs` |
+| Ver a través de tejados/paredes | `CameraSystem/OcclusionFader.cs` (qué se atenúa) + `VoxelRenderer.SetFadedCells` (cómo) |
 | Curvas de los rails | `Voxels/BlockShapes.cs` → `RailShape.ResolveVariant` (cuándo es curva) y `BuildCurve` (dibujo) |
 | Añadir un tipo de bloque u objeto nuevo | `Voxels/BlockType.cs` (`BlockRegistry`) + su forma en `Voxels/BlockShapes.cs` (su icono de inventario se genera solo) |
 | Misiones, etapas y zonas | `Progression/Stages.cs` → `ProgressionCatalog` (hay ejemplos comentados) |
@@ -241,11 +243,16 @@ Esta separación **datos ↔ dibujo ↔ reglas ↔ eventos** es lo que hace el p
   así que saltar no sirve para llegar más alto: para eso siguen haciendo falta escalones.
 - **Rail**: es un objeto, no un cubo: se pisa (no se choca con él), va sobre el suelo o encima de un cubo,
   no se le puede pegar nada encima ni sirve para sostener cubos, no se pinta y cae si quitas el cubo de debajo.
-  Se guarda en el inventario (máx. 20) y su orientación se guarda con la partida.
+  En el inventario caben **sin límite** (solo los cubos blancos tienen el límite de 20). Al cogerlo de la fuente
+  va directo al inventario. Su orientación se guarda con la partida.
 - **Curvas de rail**: un rail con un vecino delante/detrás y otro a un lado (formando esquina) se dibuja
   como curva. Un vecino solo cuenta si **apunta hacia él** (se colocó en esa dirección), para que dos vías
   paralelas pegadas no se curven entre sí. Con 3 o 4 vecinos (cruces) se queda recto. Al poner o quitar
   un rail, los de al lado se recalculan solos, y el rail "fantasma" ya muestra la curva antes de colocarlo.
+- **Ver a través**: si algo construido tapa al personaje desde la cámara (tejado, pared delante...), los bloques
+  cercanos a la línea cámara→personaje, entre ambos y a la altura de sus pies o más arriba, se vuelven
+  semitransparentes. Fuera de la casa se ve entera; dentro, se ve el interior. Los bloques transparentes se
+  atraviesan con el ratón (puedes construir dentro). Radio y opacidad: `GameConfig.occlusionRadius` / `occlusionAlpha`.
 - **Fuente**: sortea con pesos (`FountainLootTable`). Hoy: cubo blanco 50 / rail 50. Cada entrada puede exigir
   una zona desbloqueada (`requiredZone`): mientras no lo esté, no sale y el resto se reparte la probabilidad.
 - **Progreso (preparado)**: se cuentan estadísticas desde ya (se guardan con la partida). Las etapas son grupos
