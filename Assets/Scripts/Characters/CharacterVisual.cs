@@ -7,7 +7,7 @@ namespace CubeWorld.Characters
     /// <summary>
     /// Aspecto del personaje: un muñeco de cubos marrón (estilo Unrailed) con
     /// andares de "pato", y el cubo que lleva en la mano.
-    /// Solo es visual: el movimiento real está en PlayerController.
+    /// Solo es visual: el movimiento real está en PlayerController. Las piezas las crea CharacterModel.
     /// </summary>
     public class CharacterVisual : MonoBehaviour
     {
@@ -35,39 +35,13 @@ namespace CubeWorld.Characters
 
         private void Build(Color brown)
         {
-            Color dark = brown * 0.75f; dark.a = 1f;
-            Color light = Color.Lerp(brown, Color.white, 0.25f);
-
-            _model = new GameObject("Model").transform;
-            _model.SetParent(transform, false);
-
-            // Piernas (con el pivote en la cadera para poder balancearlas)
-            _legL = Pivot("LegL", new Vector3(-0.12f, 0.4f, 0f));
-            _legR = Pivot("LegR", new Vector3(0.12f, 0.4f, 0f));
-            PrimitiveFactory.Cube("Leg", _legL, new Vector3(0f, -0.2f, 0f), new Vector3(0.18f, 0.4f, 0.22f), dark);
-            PrimitiveFactory.Cube("Leg", _legR, new Vector3(0f, -0.2f, 0f), new Vector3(0.18f, 0.4f, 0.22f), dark);
-
-            // Cuerpo y cabeza
-            PrimitiveFactory.Cube("Body", _model, new Vector3(0f, 0.68f, 0f), new Vector3(0.5f, 0.56f, 0.4f), brown);
-            PrimitiveFactory.Cube("Head", _model, new Vector3(0f, 1.26f, 0f), new Vector3(0.62f, 0.6f, 0.56f), light);
-            PrimitiveFactory.Cube("EyeL", _model, new Vector3(-0.14f, 1.3f, 0.285f), new Vector3(0.08f, 0.12f, 0.02f), Color.black, false);
-            PrimitiveFactory.Cube("EyeR", _model, new Vector3(0.14f, 1.3f, 0.285f), new Vector3(0.08f, 0.12f, 0.02f), Color.black, false);
-
-            // Brazos (pivote en el hombro)
-            _armL = Pivot("ArmL", new Vector3(-0.32f, 0.9f, 0f));
-            _armR = Pivot("ArmR", new Vector3(0.32f, 0.9f, 0f));
-            PrimitiveFactory.Cube("Arm", _armL, new Vector3(0f, -0.2f, 0f), new Vector3(0.14f, 0.4f, 0.16f), brown);
-            PrimitiveFactory.Cube("Arm", _armR, new Vector3(0f, -0.2f, 0f), new Vector3(0.14f, 0.4f, 0.16f), brown);
-
-            _heldAnchor = Pivot("HeldAnchor", new Vector3(0f, 0.78f, 0.46f));
-        }
-
-        private Transform Pivot(string name, Vector3 localPos)
-        {
-            var t = new GameObject(name).transform;
-            t.SetParent(_model, false);
-            t.localPosition = localPos;
-            return t;
+            var model = CharacterModel.Build(transform, CharacterModel.Palette.FromBody(brown));
+            _model = model.Root;
+            _legL = model.LegL;
+            _legR = model.LegR;
+            _armL = model.ArmL;
+            _armR = model.ArmR;
+            _heldAnchor = model.HeldAnchor;
         }
 
         private void RefreshHeld()

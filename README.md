@@ -29,11 +29,13 @@ para que Unity no te pregunte cada vez.
 | Modo borde (no caerse de los cubos) | **C** para activar/desactivar. También se desactiva al saltar |
 | Coger el cubo que tira la fuente | Clic sobre él, o **E** estando cerca |
 | Poner el cubo de la mano | Clic sobre la cara de un cubo o sobre la plataforma. Vista previa **verde** = se puede; **roja** = no (fuera de rango, pegado a la fuente...) |
-| Destruir un cubo | Con la mano vacía, clic sobre un cubo de tu radio → **Destruir cubo** |
+| Destruir un cubo | Con la mano vacía, clic sobre un cubo de tu radio → **Destruir cubo** (si van a caer más de 20, te avisa antes) |
 | Abrir / cerrar el inventario | **Q** o clic en el icono de la mochila (abajo en el centro) |
 | Usar un objeto del inventario | Abrir el inventario y **hacer clic** en el objeto |
 | Guardar en el inventario lo que llevas | Inventario → **Guardar lo que llevo en la mano** |
 | Guardar partida | **E** (o clic) en el tótem dorado junto a la fuente |
+| Comprar colores | Acércate a la tienda (a 1 cubo o menos) y pulsa **E** → elige la categoría → clic en un color para verlo en grande → **Comprar**. Mientras compras no te puedes mover; cierra con la **X** o Esc |
+| Colorear un cubo | Clic en un cubo de tu radio → **Colorear cubo**. La paleta se queda abierta: clic en otro cubo y elige color. Se cierra con la **X** (o Esc) |
 | Girar la cámara | **Clic derecho** mantenido + mover el ratón (siempre), o clic izquierdo **fuera de tu radio de 5 cubos** / en el vacío. Funciona mientras andas. Puede bajar casi al suelo para ver la parte de abajo de los cubos |
 | Volver a la cámara normal | Tecla **R** |
 | Zoom | Rueda del ratón |
@@ -111,15 +113,20 @@ CubeWorld/
         ├── Characters/          ← el personaje
         │   ├── PlayerController.cs   Movimiento, colisiones, subir escalones, caer
         │   ├── PlayerInteraction.cs  Ratón y teclas de acción: poner, destruir, coger, inventario
-        │   ├── CharacterVisual.cs    Muñeco de cubos marrón y su animación al andar
+        │   ├── CharacterModel.cs     Construye un muñeco de cubos (jugador, tendero, vista previa)
+        │   ├── CharacterVisual.cs    Animación del muñeco del jugador al andar
         │   └── ReachZone.cs          Círculo azul del radio de alcance
+        │
+        ├── Painting/            ← colores
+        │   └── ColorCatalog.cs       Colores de la tienda (ColorCatalog), comprados (ColorCollection)
         │
         ├── Structures/          ← objetos del mapa
         │   ├── IInteractable.cs      "Algo con lo que se puede interactuar" + lista global
         │   ├── Fountain.cs           La fuente roja (torre 5x1) y su zona reservada
         │   ├── FountainLootTable.cs  Qué cubo sale y con qué porcentaje
         │   ├── LooseCube.cs          El cubo suelto que cae de la fuente
-        │   └── SaveTotem.cs          El tótem de guardado
+        │   ├── SaveTotem.cs          El tótem de guardado
+        │   └── Shop.cs               La tienda con su tendero
         │
         ├── Items/               ← lo que llevas
         │   ├── Inventory.cs       Inventario con límite por tipo (20 cubos blancos) + ItemSource
@@ -138,6 +145,8 @@ CubeWorld/
         │
         ├── UI/
         │   ├── HudGUI.cs          Interfaz: monedas, mano, inventario, botones, ayuda, menú contextual
+        │   ├── HudGUI.Windows.cs  Ventanas grandes: tienda + vista previa, paleta Colorear, confirmación
+        │   ├── ColorPreviewStage.cs  Mini escena escondida que "fotografía" el personaje + 3x3 cubos
         │   └── Minimap.cs         Minimapa: cubos cercanos, fuente (siempre visible) y personaje
         │
         ├── InputHandling/
@@ -169,6 +178,11 @@ CubeWorld/
 | El aspecto del personaje | `Characters/CharacterVisual.cs` |
 | La cámara (seguir, girar, zoom) | `CameraSystem/CameraRig.cs`; quién decide si un clic gira: `PlayerInteraction.Update` |
 | Qué se guarda y dónde | `Persistence/SaveSystem.cs` |
+| Colores y categorías (añadir más, cambiar tonos) | `Painting/ColorCatalog.cs` (constructor de `ColorCatalog`: `AddCategory`, `AddFamily`); precio: `GameConfig.colorPrice` |
+| La tienda (aspecto, tendero, posición, sólida, alcance de la E) | `Structures/Shop.cs` (`IsSolid`, `Reach`); posición: `GameConfig.shopOffsetFromFountain` |
+| Ventana de la tienda y vista previa | `UI/HudGUI.Windows.cs` (`DrawShopWindow`) + `UI/ColorPreviewStage.cs` |
+| Colorear cubos | `PlayerInteraction` (`SelectPaintTarget`, `PaintSelected`) + `HudGUI.Windows.cs` (`DrawPaintPalette`); el color de cada cubo se guarda en `VoxelWorld` (`SetPaint`) |
+| Aviso al destruir muchos cubos | `PlayerInteraction.RequestDestroy`; umbral: `GameConfig.destroyWarningThreshold` |
 | Menú de Ajustes | Datos: `Persistence/SettingsStore.cs`; ventana: `HudGUI.DrawSettings`; límites de velocidad: `GameConfig.playerSpeedMin/Max` |
 | Cambiar teclas | `InputHandling/InputAdapter.cs` |
 | El salto | `Characters/PlayerController.cs` (busca `Jump`) y `GameConfig.jumpSpeed` |
@@ -213,6 +227,22 @@ Esta separación **datos ↔ dibujo ↔ reglas ↔ eventos** es lo que hace el p
   saca uno nuevo; si es del inventario, vuelve al inventario.
 - **Salto**: salta algo más de 1 cubo. El radio de 5 cubos se mide desde el último suelo pisado,
   así que saltar no sirve para llegar más alto: para eso siguen haciendo falta escalones.
+- **Tienda**: a la izquierda de la fuente (mirando desde ella hacia la plataforma), ocupa un cuadrado de
+  3x3 y no se puede construir en ella ni a 1 cubo de distancia. Es **sólida** (no se atraviesa) y solo se
+  abre con **E** estando a 1 cubo o menos de su borde (no con clic). Con la tienda abierta, el personaje,
+  la cámara y el resto de acciones quedan bloqueados hasta cerrarla.
+- **Colores**: organizados por **categorías** (pestañas en la tienda, secciones en la paleta). De momento
+  solo existe "Primarios": rojo, amarillo y azul en tono claro, normal y oscuro (9 colores, 20 monedas
+  cada uno). Para añadir una categoría: `AddCategory` + `AddFamily` en `Painting/ColorCatalog.cs`.
+  En la vista previa, el cuadrado de 3x3 cubos está de pie (como una pared) para que se vea grande junto
+  al personaje. Los colores comprados y las monedas gastadas se guardan con la partida, es decir,
+  **al usar el tótem** (si cierras sin guardar, se pierde la compra igual que los cubos).
+- **Colorear**: la paleta tiene siempre "Original" para quitar la pintura. Con la paleta abierta, el clic
+  en un cubo lo marca para pintar (no abre el menú de destruir); para destruir, cierra la paleta.
+  Un cubo pintado que destruyes vuelve al inventario como cubo blanco (pierde la pintura).
+- **Aviso de destrucción**: si al destruir un cubo van a desaparecer más de 20 (él + los que se caen),
+  aparece: "Al quitar este cubo, X cubos más se destruirán. El máximo actual de espacios en el inventario
+  es de 20 cubos. ¿Estás seguro de destruir este cubo?" con **Destruir** / **Cancelar**.
 - **Ajustes**: se guardan solos en `settings.json` (misma carpeta que la partida), separados de la partida:
   no hace falta el tótem. La velocidad se elige con una barra deslizante de 4 niveles (1 a 4), que corresponden a las
   velocidades 4 a 7. Para añadir un ajuste nuevo: un campo en

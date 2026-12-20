@@ -13,7 +13,8 @@ namespace CubeWorld.Characters
     /// <summary>
     /// Todo lo que el jugador hace con el ratón y las teclas de acción:
     ///  - Con cubo en la mano: vista previa VERDE si se puede poner ahí, ROJA si no; clic para pegarlo.
-    ///  - Sin cubo: clic sobre un cubo de tu radio → menú "Destruir cubo".
+    ///  - Sin cubo: clic sobre un cubo de tu radio → menú "Destruir cubo" / "Colorear cubo".
+    ///  - Con la paleta de colorear abierta: clic sobre un cubo lo marca para pintarlo.
     ///  - Clic o E sobre objetos (cubo de la fuente, tótem).
     ///  - Clic donde no se puede hacer nada (fuera del radio de 5 cubos, en el vacío...):
     ///    mantener y arrastrar gira la cámara.
@@ -29,6 +30,11 @@ namespace CubeWorld.Characters
         private GameObject _preview;
         private Material _previewMaterial;
         private Vector3Int? _pendingDestroy;
+        private GameObject _selectionBox;
+        private Material _selectionMaterial;
+
+        /// <summary>Cubo marcado para pintar (mientras la paleta "Colorear" está abierta).</summary>
+        public Vector3Int? PaintTarget { get; private set; }
 
         /// <summary>Objeto bajo el ratón (para mostrar ayuda en la interfaz).</summary>
         public IInteractable Hovered { get; private set; }
@@ -44,11 +50,18 @@ namespace CubeWorld.Characters
                 null, Vector3.zero, Vector3.one, castShadows: false);
             _preview.GetComponent<MeshRenderer>().receiveShadows = false;
             _preview.SetActive(false);
+
+            _selectionMaterial = MaterialFactory.Transparent(ctx.Config.paintSelectionColor);
+            _selectionBox = PrimitiveFactory.MeshObject("PaintSelection", PrimitiveFactory.CubeMesh, _selectionMaterial,
+                null, Vector3.zero, Vector3.one * 1.1f, castShadows: false);
+            _selectionBox.GetComponent<MeshRenderer>().receiveShadows = false;
+            _selectionBox.SetActive(false);
         }
 
         private void Update()
         {
             if (_ctx == null) return;
+            UpdateSelectionBox();
             HandleKeys();
             Nearby = Interactables.FindNearest(transform.position + Vector3.up * 0.5f, NearbyDistance);
 
@@ -90,6 +103,7 @@ namespace CubeWorld.Characters
 
         private void HandleKeys()
         {
+            if (_ctx.Hud.ShopOpen) return; // comprando: nada más
             if (InputAdapter.GetKeyDown(GameKey.Interact) && Nearby != null) TryInteract(Nearby);
         }
 
@@ -197,17 +211,46 @@ namespace CubeWorld.Characters
                 return false; // nada que destruir en tu radio → el clic gira la cámara
             }
 
-            ShowPreview(hit.Cell, _ctx.Config.destroyHighlightColor, 1.06f);
+            Vector3Int cell = hit.Cell;
+
+            // Con la paleta abierta, el clic solo marca el cubo que se va a pintar.
+            if (_ctx.Hud.PaintPaletteOpen)
+            {
+                ShowPreview(cell, _ctx.Config.previewValidColor, 1.04f);
+                if (click) SelectPaintTarget(cell);
+                return click;
+            }
+
+            ShowPreview(cell, _ctx.Config.destroyHighlightColor, 1.06f);
             if (!click) return false;
 
-            Vector3Int cell = hit.Cell;
             _pendingDestroy = cell;
             _ctx.Hud.OpenContextMenu(InputAdapter.MousePosition, new[]
             {
-                new ContextMenuOption("Destruir cubo", () => DestroyCube(cell)),
+                new ContextMenuOption("Destruir cubo", () => RequestDestroy(cell)),
+                new ContextMenuOption("Colorear cubo", () => { _ctx.Hud.OpenPaintPalette(); SelectPaintTarget(cell); }),
                 new ContextMenuOption("Cancelar", null),
             }, onClosed: () => _pendingDestroy = null);
             return true;
+        }
+
+        /// <summary>Si se van a destruir muchos cubos de golpe, primero avisa.</summary>
+        private void RequestDestroy(Vector3Int cell)
+        {
+            int count = _ctx.World.PreviewDestroyCount(cell);
+            if (count <= _ctx.Config.destroyWarningThreshold)
+            {
+                DestroyCube(cell);
+                return;
+            }
+
+            int extra = count - 1; // los que caen además del cubo que quitas
+            int limit = _ctx.Inventory.GetLimit(_ctx.Blocks.Normal);
+            string message = $"Al quitar este cubo, {extra} cubos más se destruirán. " +
+                             $"El máximo actual de espacios en el inventario es de {limit} cubos.\n" +
+                             "¿Estás seguro de destruir este cubo?";
+            _ctx.Hud.ShowConfirm(message, "Destruir", () => DestroyCube(cell), () => _pendingDestroy = null);
+            _pendingDestroy = cell; // mantener el cubo marcado mientras se decide
         }
 
         private void DestroyCube(Vector3Int cell)
@@ -231,6 +274,42 @@ namespace CubeWorld.Characters
             string msg = info.Destroyed == 1 ? "Cubo destruido" : $"{info.Destroyed} cubos destruidos";
             if (info.Lost > 0) msg += $" ({info.Lost} perdidos: inventario lleno)";
             GameEvents.Notify(msg);
+        }
+
+        // ───────────── Colorear cubos ─────────────
+
+        public void SelectPaintTarget(Vector3Int cell)
+        {
+            var type = _ctx.World.GetBlock(cell);
+            if (type == null || !type.IsDestructible) return;
+            PaintTarget = cell;
+        }
+
+        public void ClearPaintTarget() => PaintTarget = null;
+
+        /// <summary>Pinta el cubo marcado. colorId null = volver al color original.</summary>
+        public void PaintSelected(string colorId)
+        {
+            if (!PaintTarget.HasValue)
+            {
+                GameEvents.Notify("Primero haz clic en un cubo de tu radio");
+                return;
+            }
+            _ctx.World.SetPaint(PaintTarget.Value, colorId);
+        }
+
+        private void UpdateSelectionBox()
+        {
+            // Si el cubo marcado ha desaparecido (destruido), se desmarca.
+            if (PaintTarget.HasValue && !_ctx.World.HasBlock(PaintTarget.Value)) PaintTarget = null;
+
+            bool show = PaintTarget.HasValue && _ctx.Hud.PaintPaletteOpen;
+            _selectionBox.SetActive(show);
+            if (!show) return;
+            var c = PaintTarget.Value;
+            _selectionBox.transform.position = new Vector3(c.x + 0.5f, c.y + 0.5f, c.z + 0.5f);
+            float pulse = 1.08f + Mathf.Sin(Time.time * 5f) * 0.03f;
+            _selectionBox.transform.localScale = Vector3.one * pulse;
         }
 
         // ───────────── Vista previa ─────────────

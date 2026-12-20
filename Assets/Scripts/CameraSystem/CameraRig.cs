@@ -76,9 +76,13 @@ namespace CubeWorld.CameraSystem
             Vector2 mouse = InputAdapter.MousePosition;
             bool overUI = _ctx.Hud != null && _ctx.Hud.IsPointerOverUI(mouse);
 
-            if (InputAdapter.GetKeyDown(GameKey.ResetCamera)) ResetView();
+            // Mientras se compra en la tienda, la cámara tampoco se toca.
+            bool frozen = _ctx.Hud != null && _ctx.Hud.ShopOpen;
+            if (frozen) _pressing = false;
 
-            if (!_pressing && InputAdapter.RightClickDown && !overUI) BeginDrag(mouse, true);
+            if (!frozen && InputAdapter.GetKeyDown(GameKey.ResetCamera)) ResetView();
+
+            if (!frozen && !_pressing && InputAdapter.RightClickDown && !overUI) BeginDrag(mouse, true);
 
             if (_pressing)
             {
@@ -97,7 +101,7 @@ namespace CubeWorld.CameraSystem
             }
 
             float scroll = InputAdapter.ScrollDelta;
-            if (scroll != 0f && !overUI) SetView(Yaw, Pitch, Distance - scroll * 2f);
+            if (!frozen && scroll != 0f && !overUI) SetView(Yaw, Pitch, Distance - scroll * 2f);
 
             float follow = 1f - Mathf.Exp(-8f * Time.deltaTime);
             _focus = Vector3.Lerp(_focus, FocusPoint(), follow);

@@ -36,8 +36,15 @@ namespace CubeWorld.Persistence
                 foreach (var pair in ctx.World.AllBlocks)
                 {
                     if (pair.Value.IsStructure) continue; // la fuente se crea sola
-                    data.blocks.Add(new SavedBlock { x = pair.Key.x, y = pair.Key.y, z = pair.Key.z, type = pair.Value.Id });
+                    data.blocks.Add(new SavedBlock
+                    {
+                        x = pair.Key.x, y = pair.Key.y, z = pair.Key.z,
+                        type = pair.Value.Id,
+                        color = ctx.World.GetPaint(pair.Key) ?? "",
+                    });
                 }
+
+                data.unlockedColors.AddRange(ctx.OwnedColors.OwnedIds);
 
                 foreach (var pair in ctx.Inventory.Entries)
                     if (pair.Value > 0) data.inventory.Add(new SavedStack { type = pair.Key.Id, count = pair.Value });
@@ -73,8 +80,16 @@ namespace CubeWorld.Persistence
                 if (data == null) return false;
 
                 foreach (var b in data.blocks)
-                    if (ctx.Blocks.TryGet(b.type, out var type))
-                        ctx.World.SetBlock(new Vector3Int(b.x, b.y, b.z), type);
+                {
+                    if (!ctx.Blocks.TryGet(b.type, out var type)) continue;
+                    var cell = new Vector3Int(b.x, b.y, b.z);
+                    ctx.World.SetBlock(cell, type);
+                    if (!string.IsNullOrEmpty(b.color) && ctx.Colors.TryGet(b.color, out _))
+                        ctx.World.SetPaint(cell, b.color);
+                }
+
+                if (data.unlockedColors != null)
+                    foreach (var id in data.unlockedColors) ctx.OwnedColors.Unlock(id);
 
                 foreach (var s in data.inventory)
                     if (ctx.Blocks.TryGet(s.type, out var type))

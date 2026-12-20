@@ -21,6 +21,8 @@ namespace CubeWorld.Voxels
         };
 
         private readonly Dictionary<Vector3Int, BlockType> _blocks = new Dictionary<Vector3Int, BlockType>();
+        // Color pintado de cada cubo (id del catálogo de colores). Sin entrada = color original del tipo.
+        private readonly Dictionary<Vector3Int, string> _paint = new Dictionary<Vector3Int, string>();
 
         public int Size { get; }
         public int MaxHeight { get; }
@@ -28,6 +30,8 @@ namespace CubeWorld.Voxels
 
         public event Action<Vector3Int, BlockType> BlockAdded;
         public event Action<Vector3Int, BlockType> BlockRemoved;
+        /// <summary>Se dispara al pintar un cubo (colorId null = vuelve a su color original).</summary>
+        public event Action<Vector3Int, string> BlockPainted;
 
         public VoxelWorld(int size, int maxHeight)
         {
@@ -48,6 +52,31 @@ namespace CubeWorld.Voxels
         }
 
         public IEnumerable<KeyValuePair<Vector3Int, BlockType>> AllBlocks => _blocks;
+
+        /// <summary>Id del color pintado en esa celda, o null si tiene su color original.</summary>
+        public string GetPaint(Vector3Int c)
+        {
+            _paint.TryGetValue(c, out var id);
+            return id;
+        }
+
+        /// <summary>Pinta un cubo existente. colorId null o vacío = quitar la pintura.</summary>
+        public bool SetPaint(Vector3Int c, string colorId)
+        {
+            if (!_blocks.ContainsKey(c)) return false;
+            if (string.IsNullOrEmpty(colorId))
+            {
+                if (!_paint.Remove(c)) return false;
+                colorId = null;
+            }
+            else
+            {
+                if (_paint.TryGetValue(c, out var current) && current == colorId) return false;
+                _paint[c] = colorId;
+            }
+            BlockPainted?.Invoke(c, colorId);
+            return true;
+        }
 
         /// <summary>¿Tocaría esta celda la plataforma u otro cubo?</summary>
         public bool IsAttached(Vector3Int c)
@@ -70,8 +99,22 @@ namespace CubeWorld.Voxels
         {
             if (!_blocks.TryGetValue(c, out var type)) return null;
             _blocks.Remove(c);
+            _paint.Remove(c); // un cubo destruido pierde su pintura
             BlockRemoved?.Invoke(c, type);
             return type;
+        }
+
+        /// <summary>
+        /// Cuántos cubos desaparecerían si se destruyera este (él + los que se caerían),
+        /// SIN destruir nada. Sirve para avisar antes de una destrucción grande.
+        /// </summary>
+        public int PreviewDestroyCount(Vector3Int c)
+        {
+            if (!_blocks.TryGetValue(c, out var type) || !type.IsDestructible) return 0;
+            _blocks.Remove(c); // se quita un momento, sin avisar a nadie...
+            int falling = StructuralIntegrity.FindUnsupported(this, c).Count;
+            _blocks[c] = type; // ...y se vuelve a poner
+            return 1 + falling;
         }
 
         /// <summary>

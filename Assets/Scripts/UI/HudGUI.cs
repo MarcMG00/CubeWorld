@@ -28,12 +28,13 @@ namespace CubeWorld.UI
     ///  - abajo a la izquierda: botón de ajustes (engranaje) y botón "i" con los controles;
     ///  - abajo en el centro: lo que llevas en la mano + icono del inventario (o tecla Q);
     ///  - ventana de inventario: clic en un objeto para cogerlo;
-    ///  - mensajes y menú contextual ("Destruir cubo").
+    ///  - mensajes y menú contextual ("Destruir cubo", "Colorear cubo").
+    ///  - Tienda, paleta de colorear y ventana de confirmación: en HudGUI.Windows.cs.
     ///
     /// IMGUI es el sistema de interfaz más simple de Unity (todo por código). Cuando el juego
     /// crezca se puede pasar a UI Toolkit o uGUI cambiando solo esta clase.
     /// </summary>
-    public class HudGUI : MonoBehaviour
+    public partial class HudGUI : MonoBehaviour
     {
         private const float ReferenceHeight = 900f;
         private const float ToastDuration = 2.6f;
@@ -72,13 +73,13 @@ namespace CubeWorld.UI
         private Rect _menuRect;
         private int _menuOpenedFrame;
 
-        private GUIStyle _label, _labelSmall, _labelCenter, _labelCenterHighlight, _button, _buttonActive, _title, _iconLetter;
+        private GUIStyle _label, _labelSmall, _labelSmallBold, _labelSmallCenterHighlight, _labelCenter, _labelCenterHighlight, _button, _buttonActive, _title, _iconLetter;
 
         public bool ContextMenuOpen => _menuOpen;
         public bool InventoryOpen => _inventoryOpen;
 
         /// <summary>Hay una ventana "modal" abierta: el ratón no debe actuar sobre el mundo.</summary>
-        public bool BlocksWorldInput => _menuOpen || _inventoryOpen;
+        public bool BlocksWorldInput => _menuOpen || _inventoryOpen || _shopOpen || _confirmOpen;
 
         public void Init(GameContext ctx)
         {
@@ -121,6 +122,7 @@ namespace CubeWorld.UI
         public void ToggleInventory()
         {
             if (_inventoryOpen) { _inventoryOpen = false; return; }
+            if (_shopOpen) CloseShop();
             CloseContextMenu(true);
             _helpOpen = false;
             _settingsOpen = false;
@@ -149,15 +151,18 @@ namespace CubeWorld.UI
 
         private void Update()
         {
-            if (InputAdapter.GetKeyDown(GameKey.Inventory)) ToggleInventory();
+            if (!_confirmOpen && !_shopOpen && InputAdapter.GetKeyDown(GameKey.Inventory)) ToggleInventory();
 
             if (InputAdapter.GetKeyDown(GameKey.Cancel))
             {
                 // Esc cierra lo que esté abierto, de lo más "encima" a lo de debajo.
-                if (_menuOpen) CloseContextMenu(true);
+                if (_confirmOpen) CloseConfirm();
+                else if (_menuOpen) CloseContextMenu(true);
+                else if (_shopOpen) CloseShop();
                 else if (_inventoryOpen) _inventoryOpen = false;
                 else if (_settingsOpen) _settingsOpen = false;
                 else if (_helpOpen) _helpOpen = false;
+                else if (_paletteOpen) ClosePaintPalette();
             }
             _toasts.RemoveAll(t => Time.time - t.Time > ToastDuration);
         }
@@ -176,6 +181,8 @@ namespace CubeWorld.UI
             bool repaint = Event.current.type == EventType.Repaint;
             if (repaint) _drawingRects.Clear();
 
+            // Con la ventana de confirmación abierta, todo lo demás queda desactivado.
+            GUI.enabled = !_confirmOpen;
             DrawCoins();
             DrawMinimap(w);
             DrawHandAndInventoryButton(w, h);
@@ -184,8 +191,12 @@ namespace CubeWorld.UI
             DrawSettings(h);
             DrawInfo(h);
             DrawToasts(w);
+            DrawPaintPalette(w);
             DrawInventoryWindow(w, h);
+            DrawShopWindow(w, h);
             DrawContextMenu();
+            GUI.enabled = true;
+            DrawConfirmDialog(w, h);
 
             if (repaint) _uiRects = new List<Rect>(_drawingRects);
         }
@@ -421,11 +432,13 @@ namespace CubeWorld.UI
                 "Clic sin cubo: destruir un cubo\n" +
                 "Q o icono de mochila: inventario\n" +
                 "E junto al tótem: guardar partida\n" +
+                "E junto a la tienda: comprar colores\n" +
+                "Clic en un cubo → Colorear cubo\n" +
                 "Clic derecho + arrastrar: girar cámara\n" +
                 "(o clic izquierdo fuera de tu radio)\n" +
                 "R: reiniciar la cámara\n" +
                 "Rueda: zoom · Esc: cerrar / cancelar";
-            var popup = new Rect(16, button.y - 10 - 304, 390, 304);
+            var popup = new Rect(16, button.y - 10 - 344, 390, 344);
             Panel(popup, DarkPanelColor);
             Register(popup);
             GUI.Label(new Rect(popup.x + 14, popup.y + 10, popup.width - 24, popup.height - 16), text, _labelSmall);
@@ -548,6 +561,10 @@ namespace CubeWorld.UI
             _labelSmall = new GUIStyle(_label) { fontSize = 14 };
             _labelCenter = new GUIStyle(_label) { alignment = TextAnchor.MiddleCenter, fontSize = 16 };
             _labelCenterHighlight = new GUIStyle(_labelCenter) { fontStyle = FontStyle.Bold };
+            _labelSmallBold = new GUIStyle(_labelSmall) { fontStyle = FontStyle.Bold };
+            _labelSmallBold.normal.textColor = new Color(0.8f, 0.82f, 0.9f);
+            _labelSmallCenterHighlight = new GUIStyle(_labelCenter) { fontStyle = FontStyle.Bold, fontSize = 13 };
+            _labelSmallCenterHighlight.normal.textColor = HighlightColor;
             _labelCenterHighlight.normal.textColor = HighlightColor;
             _title = new GUIStyle(_label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
             _iconLetter = new GUIStyle(_label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };

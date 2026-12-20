@@ -3,6 +3,7 @@ using CubeWorld.CameraSystem;
 using CubeWorld.Characters;
 using CubeWorld.Economy;
 using CubeWorld.Items;
+using CubeWorld.Painting;
 using CubeWorld.Persistence;
 using CubeWorld.Structures;
 using CubeWorld.UI;
@@ -29,6 +30,8 @@ namespace CubeWorld.Core
             // 1. Datos del mundo (sin nada visual todavía)
             ctx.Blocks = new BlockRegistry(cfg);
             ctx.World = new VoxelWorld(cfg.PlatformSizeInCubes, cfg.maxBuildHeight);
+            ctx.Colors = new ColorCatalog(cfg.colorPrice);
+            ctx.OwnedColors = new ColorCollection(ctx.Colors);
 
             // 2. Cámara y luz
             Camera cam = SetupCamera(cfg);
@@ -36,6 +39,12 @@ namespace CubeWorld.Core
 
             // 3. Lo visual del mundo
             ctx.WorldRenderer = gameObject.AddComponent<VoxelRenderer>();
+            ctx.WorldRenderer.ResolvePaint = (string id, out Color color) =>
+            {
+                bool found = ctx.Colors.TryGet(id, out var def);
+                color = found ? def.Color : Color.white;
+                return found;
+            };
             ctx.WorldRenderer.Init(ctx.World);
             ctx.WorldRenderer.AnimateChanges = false; // sin animaciones mientras montamos/cargamos
             PlatformBuilder.Build(cfg, transform);
@@ -60,12 +69,18 @@ namespace CubeWorld.Core
             ctx.Totem.transform.SetParent(transform, false);
             ctx.Totem.Init(ctx, totemCell);
 
+            var shopCorner = new Vector3Int(
+                fountainCell.x + cfg.shopOffsetFromFountain.x, 0, fountainCell.z + cfg.shopOffsetFromFountain.y);
+            ctx.Shop = new GameObject("Shop").AddComponent<Shop>();
+            ctx.Shop.transform.SetParent(transform, false);
+            ctx.Shop.Init(ctx, shopCorner);
+
             // 6. Reglas de construcción (cada regla es una clase: fácil añadir/quitar)
             ctx.Placement = new PlacementValidator(ctx)
                 .AddRule(new InsideWorldRule())
                 .AddRule(new EmptyCellRule())
                 .AddRule(new AttachedRule())
-                .AddRule(new ReservedAreaRule(ctx.Fountain, ctx.Totem))
+                .AddRule(new ReservedAreaRule(ctx.Fountain, ctx.Totem, ctx.Shop))
                 .AddRule(new ReachRule())
                 .AddRule(new PlayerOverlapRule());
 
@@ -74,6 +89,7 @@ namespace CubeWorld.Core
             ctx.Player = playerGo.AddComponent<PlayerController>();
             var spawn = new Vector3(fountainCell.x + 6.5f, 0f, fountainCell.z + 0.5f);
             ctx.Player.Init(ctx, spawn);
+            ctx.Player.AddObstacle(ctx.Shop); // la tienda no se atraviesa
             playerGo.AddComponent<CharacterVisual>().Init(ctx);
             new GameObject("ReachZone").AddComponent<ReachZone>().Init(ctx);
 
@@ -82,6 +98,8 @@ namespace CubeWorld.Core
             ctx.CameraRig.Init(ctx, cam, playerGo.transform);
 
             // 9. Interfaz y ratón
+            ctx.ColorPreview = gameObject.AddComponent<ColorPreviewStage>();
+            ctx.ColorPreview.Init(ctx, cam);
             ctx.Minimap = gameObject.AddComponent<Minimap>();
             ctx.Minimap.Init(ctx);
             ctx.Hud = gameObject.AddComponent<HudGUI>();

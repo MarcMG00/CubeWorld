@@ -3,6 +3,7 @@ using CubeWorld.CameraSystem;
 using CubeWorld.Characters;
 using CubeWorld.Economy;
 using CubeWorld.Items;
+using CubeWorld.Painting;
 using CubeWorld.Persistence;
 using CubeWorld.Structures;
 using CubeWorld.UI;
@@ -29,6 +30,11 @@ namespace CubeWorld.Core
 
         public Fountain Fountain;
         public SaveTotem Totem;
+        public Shop Shop;
+
+        public ColorCatalog Colors;
+        public ColorCollection OwnedColors;
+        public ColorPreviewStage ColorPreview;
 
         public PlayerController Player;
         public PlayerInteraction Interaction;

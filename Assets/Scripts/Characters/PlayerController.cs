@@ -1,6 +1,8 @@
 using System;
 using CubeWorld.Core;
 using CubeWorld.InputHandling;
+using CubeWorld.Structures;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace CubeWorld.Characters
@@ -28,6 +30,7 @@ namespace CubeWorld.Characters
         private GameContext _ctx;
         private float _verticalVelocity;
         private int _lastGroundedY;
+        private readonly List<ISolidObstacle> _obstacles = new List<ISolidObstacle>();
 
         public bool Grounded { get; private set; }
 
@@ -67,6 +70,9 @@ namespace CubeWorld.Characters
             _ctx = ctx;
             Teleport(spawnFeetPosition);
         }
+
+        /// <summary>Añade un objeto que no se puede atravesar (p. ej. la tienda).</summary>
+        public void AddObstacle(ISolidObstacle obstacle) => _obstacles.Add(obstacle);
 
         public void Teleport(Vector3 feetPosition)
         {
@@ -109,9 +115,12 @@ namespace CubeWorld.Characters
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
 
             // 1. Dirección según el teclado, relativa a hacia dónde mira la cámara.
-            if (InputAdapter.GetKeyDown(GameKey.EdgeGuard)) SetEdgeGuard(!EdgeGuard);
+            // Mientras se compra en la tienda, el personaje no se mueve ni salta.
+            bool frozen = _ctx.Hud != null && _ctx.Hud.ShopOpen;
 
-            Vector2 input = InputAdapter.Move();
+            if (!frozen && InputAdapter.GetKeyDown(GameKey.EdgeGuard)) SetEdgeGuard(!EdgeGuard);
+
+            Vector2 input = frozen ? Vector2.zero : InputAdapter.Move();
             float yaw = _ctx.CameraRig != null ? _ctx.CameraRig.Yaw : 0f;
             Quaternion yawRot = Quaternion.Euler(0f, yaw, 0f);
             Vector3 dir = yawRot * new Vector3(input.x, 0f, input.y);
@@ -122,7 +131,7 @@ namespace CubeWorld.Characters
             MoveHorizontal(ref pos, Velocity * dt);
 
             // 3. Salto (solo si está en el suelo) y gravedad.
-            if (Grounded && InputAdapter.GetKeyDown(GameKey.Jump))
+            if (!frozen && Grounded && InputAdapter.GetKeyDown(GameKey.Jump))
             {
                 _verticalVelocity = _ctx.Config.jumpSpeed;
                 SetEdgeGuard(false); // saltar desactiva el modo borde
@@ -220,7 +229,10 @@ namespace CubeWorld.Characters
         {
             if (c.y < 0) return true;                          // la plataforma
             if (!_ctx.World.InBoundsXZ(c.x, c.z)) return true; // borde = pared invisible
-            return _ctx.World.HasBlock(c);
+            if (_ctx.World.HasBlock(c)) return true;
+            foreach (var o in _obstacles)                      // objetos sólidos (tienda...)
+                if (o.IsSolid(c)) return true;
+            return false;
         }
     }
 }

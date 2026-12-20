@@ -43,6 +43,14 @@ namespace CubeWorld.Core
         public int normalCubeInventoryLimit = 20;
         public int coinsPerPlacedCube = 2;
         public int coinsPerDestroyedCube = 1;
+        [Tooltip("Si al destruir un cubo se van a quitar MÁS cubos que este número, se pide confirmación.")]
+        public int destroyWarningThreshold = 20;
+
+        [Header("Tienda")]
+        [Tooltip("Precio de cada color de la tienda.")]
+        public int colorPrice = 20;
+        [Tooltip("Esquina de la tienda relativa a la fuente (a su izquierda mirando hacia la plataforma).")]
+        public Vector2Int shopOffsetFromFountain = new Vector2Int(-1, 4);
 
         [Header("Personaje")]
         [Tooltip("Velocidad por defecto (la primera vez). Luego manda la elegida en Ajustes.")]
@@ -91,6 +99,7 @@ namespace CubeWorld.Core
         public Color normalCubeColor = new Color(0.97f, 0.97f, 0.97f);
         public Color previewValidColor = new Color(0.30f, 0.90f, 0.40f, 0.55f);   // verde: se puede
         public Color previewInvalidColor = new Color(1f, 0.30f, 0.30f, 0.45f);    // rojo: no se puede
+        public Color paintSelectionColor = new Color(1f, 1f, 1f, 0.35f);
         public Color destroyHighlightColor = new Color(1f, 0.15f, 0.15f, 0.40f);
         public Color totemColor = new Color(0.95f, 0.75f, 0.20f);
         public Color backgroundColor = new Color(0.14f, 0.18f, 0.27f);
